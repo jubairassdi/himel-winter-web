@@ -1,0 +1,191 @@
+[
+  {
+    "id": "ORD-847910-841",
+    "customer": {
+      "name": "রাকিবুল হাসান",
+      "phone": "01700000000",
+      "address": "মিরপুর ১০, ঢাকা",
+      "district": "ঢাকা (Dhaka)",
+      "notes": "টেস্ট অর্ডার"
+    },
+    "items": [
+      {
+        "productId": "prod-4",
+        "name": "মেরিনো উল টার্টলনেক সোয়েটার",
+        "price": 1750,
+        "size": "L",
+        "color": "Black",
+        "quantity": 2,
+        "itemTotal": 3500,
+        "image": "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=800&q=80"
+      }
+    ],
+    "subtotal": 3500,
+    "discount": 700,
+    "couponCode": "WINTER20",
+    "deliveryFee": 60,
+    "total": 2860,
+    "paymentMethod": "Cash on Delivery",
+    "status": "Confirmed",
+    "createdAt": "2026-11-18T06:20:47.910Z",
+    "updatedAt": "2026-11-18T06:20:47.920Z"
+  },
+  {
+    "id": "ORD-787208-765",
+    "customer": {
+      "name": "রাকিবুল হাসান",
+      "phone": "01700000000",
+      "address": "মিরপুর ১০, ঢাকা",
+      "district": "ঢাকা (Dhaka)",
+      "notes": "টেস্ট অর্ডার"
+    },
+    "items": [
+      {
+        "productId": "prod-4",
+        "name": "মেরিনো উল টার্টলনেক সোয়েটার",
+        "price": 1750,
+        "size": "L",
+        "color": "Black",
+        "quantity": 2,
+        "itemTotal": 3500,
+        "image": "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=800&q=80"
+      }
+    ],
+    "subtotal": 3500,
+    "discount": 700,
+    "couponCode": "WINTER20",
+    "deliveryFee": 60,
+    "total": 2860,
+    "paymentMethod": "Cash on Delivery",
+    "status": "Confirmed",
+    "createdAt": "2026-11-18T06:19:47.208Z",
+    "updatedAt": "2026-11-18T06:19:47.218Z"
+  },
+  {
+    "id": "ORD-575504-963",
+    "customer": {
+      "name": "রাকিবুল হাসান",
+      "phone": "01700000000",
+      "address": "মিরপুর ১০, ঢাকা",
+      "district": "ঢাকা (Dhaka)",
+      "notes": "টেস্ট অর্ডার"
+    },
+    "items": [
+      {
+        "productId": "prod-4",
+        "name": "মেরিনো উল টার্টলনেক সোয়েটার",
+        "price": 1750,
+        "size": "L",
+        "color": "Black",
+        "quantity": 2,
+        "itemTotal": 3500,
+        "image": "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=800&q=80"
+      }
+    ],
+    "subtotal": 3500,
+    "discount": 700,
+    "couponCode": "WINTER20",
+    "deliveryFee": 60,
+    "total": 2860,
+    "paymentMethod": "Cash on Delivery",
+    "status": "Confirmed",
+    "createdAt": "2026-11-18T05:59:35.504Z",
+    "updatedAt": "2026-11-18T05:59:35.515Z"
+  },
+  {
+    "id": "ORD-2026-1001",
+    "customer": {
+      "name": "আব্দুর রহমান",
+      "phone": "01712345678",
+      "address": "বাড়ি #২৪, রোড #১০, সেক্টর #১১, উত্তরা",
+      "district": "ঢাকা (Dhaka)",
+      "notes": "বিকাল ৫টার পর ডেলিভারি দিলে ভালো হয়।"
+    },
+    "items": [
+      {
+        "productId": "prod-1",
+        "name": "হিমালয়ান আল্ট্রা-ওয়ার্ম পাফার জ্যাকেট",
+        "price": 2950,
+        "size": "L",
+        "color": "Black",
+        "quantity": 1,
+        "itemTotal": 2950
+      },
+      {
+        "productId": "prod-9",
+        "name": "উইন্টার কম্বো প্যাক: বিনি টুপি + মাফলার + টাচস্ক্রিন গ্লাভস",
+        "price": 699,
+        "size": "Free Size",
+        "color": "Black",
+        "quantity": 1,
+        "itemTotal": 699
+      }
+    ],
+    "subtotal": 3649,
+    "discount": 365,
+    "couponCode": "WINTER10",
+    "deliveryFee": 60,
+    "total": 3344,
+    "paymentMethod": "Cash on Delivery",
+    "status": "Delivered",
+    "createdAt": "2026-11-15T10:30:00.000Z"
+  },
+  {
+    "id": "ORD-2026-1002",
+    "customer": {
+      "name": "তানজিলা আক্তার",
+      "phone": "01898765432",
+      "address": "জিইসি মোড়, নাসিরাবাদ, চট্টগ্রাম",
+      "district": "চট্টগ্রাম (Chattogram)",
+      "notes": "আসার আগে কল করবেন।"
+    },
+    "items": [
+      {
+        "productId": "prod-3",
+        "name": "কাশ্মীরি স্টাইল পিওর উলের শাল",
+        "price": 1890,
+        "size": "Free Size",
+        "color": "Camel Brown",
+        "quantity": 1,
+        "itemTotal": 1890
+      }
+    ],
+    "subtotal": 1890,
+    "discount": 0,
+    "couponCode": "",
+    "deliveryFee": 120,
+    "total": 2010,
+    "paymentMethod": "bKash / Nagad",
+    "status": "Shipped",
+    "createdAt": "2026-11-16T14:15:00.000Z"
+  },
+  {
+    "id": "ORD-2026-1003",
+    "customer": {
+      "name": "মেহেদী হাসান",
+      "phone": "01911223344",
+      "address": "ধানমন্ডি ৪/এ, ঢাকা",
+      "district": "ঢাকা (Dhaka)",
+      "notes": ""
+    },
+    "items": [
+      {
+        "productId": "prod-2",
+        "name": "প্রিমিয়াম কটন ফ্লিস উইন্টার হুডি",
+        "price": 1450,
+        "size": "XL",
+        "color": "Jet Black",
+        "quantity": 2,
+        "itemTotal": 2900
+      }
+    ],
+    "subtotal": 2900,
+    "discount": 580,
+    "couponCode": "WINTER20",
+    "deliveryFee": 60,
+    "total": 2380,
+    "paymentMethod": "Cash on Delivery",
+    "status": "Pending",
+    "createdAt": "2026-11-17T09:20:00.000Z"
+  }
+]

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>এডমিন ড্যাশবোর্ড - HIMEL উইন্টার পরিচালনা</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/cart.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin-body">
+
+  <!-- Admin Header -->
+  <header class="admin-header">
+    <div class="container admin-nav">
+      <div class="admin-brand">
+        <div class="brand-icon">⚙️</div>
+        <div>
+          <span style="font-weight:800; color:#0f172a;">HIMEL</span> 
+          <span style="color:#0284c7; font-weight:800;">ADMIN</span>
+          <span class="admin-badge">ম্যানেজমেন্ট প্যানেল</span>
+        </div>
+      </div>
+
+      <div class="admin-nav-actions">
+        <a href="index.html" class="btn-back-store">
+          <span>🛍️ কাস্টমার স্টোরে ফিরে যান</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container admin-content">
+
+    <!-- KPI Analytics Cards -->
+    <div class="stats-grid">
+      <!-- Total Revenue -->
+      <div class="stat-card">
+        <div class="stat-icon revenue">৳</div>
+        <div class="stat-info">
+          <span class="stat-label">মোট বিক্রয় আয় (Revenue)</span>
+          <span id="statRevenue" class="stat-value">৳০</span>
+          <span class="stat-sub">সম্পন্ন ও প্রসেসিং অর্ডার</span>
+        </div>
+      </div>
+
+      <!-- Total Orders -->
+      <div class="stat-card">
+        <div class="stat-icon orders">📦</div>
+        <div class="stat-info">
+          <span class="stat-label">মোট গ্রাহক অর্ডার</span>
+          <span id="statTotalOrders" class="stat-value">০</span>
+          <span class="stat-sub">সর্বমোট প্লেস করা অর্ডার</span>
+        </div>
+      </div>
+
+      <!-- Pending Orders -->
+      <div class="stat-card">
+        <div class="stat-icon pending">⏳</div>
+        <div class="stat-info">
+          <span class="stat-label">পেন্ডিং অর্ডার (অপেক্ষমাণ)</span>
+          <span id="statPendingOrders" class="stat-value" style="color:#d97706;">০</span>
+          <span class="stat-sub">কনফার্ম ও শিপমেন্ট দরকার</span>
+        </div>
+      </div>
+
+      <!-- Total Products -->
+      <div class="stat-card">
+        <div class="stat-icon products">🧥</div>
+        <div class="stat-info">
+          <span class="stat-label">মোট শীতবস্ত্র পণ্য</span>
+          <span id="statTotalProducts" class="stat-value">০</span>
+          <span id="statProductsSub" class="stat-sub">সব ক্যাটাগরি মিলিয়ে</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Admin Navigation Tabs -->
+    <div class="admin-tabs-nav">
+      <button id="tabBtnOrders" class="tab-btn active">
+        <span>📦 গ্রাহক অর্ডার তালিকা</span>
+        <span id="orderTabBadge" class="tab-badge">0</span>
+      </button>
+      <button id="tabBtnProducts" class="tab-btn">
+        <span>🧥 পোশাক ও স্টক ম্যানেজমেন্ট</span>
+        <span id="productTabBadge" class="tab-badge">0</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: ORDERS MANAGEMENT -->
+    <section id="panelOrders" class="tab-panel active">
+      <div class="tab-action-bar">
+        <div class="action-bar-left">
+          <input 
+            type="search" 
+            id="searchOrdersInput" 
+            class="admin-search-input" 
+            placeholder="অর্ডার নং, গ্রাহকের নাম বা মোবাইল নম্বর দিয়ে খুঁজুন..."
+          >
+        </div>
+        <div>
+          <button class="btn-back-store" onclick="Admin.loadOrders()">
+            <span>🔄 রিফ্রেশ অর্ডার তালিকা</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>অর্ডার আইডি ও তারিখ</th>
+                <th>গ্রাহকের তথ্য ও ঠিকানা</th>
+                <th>অর্ডারকৃত আইটেম</th>
+                <th>মোট টাকা ও মাধ্যম</th>
+                <th>বর্তমান অবস্থা (স্ট্যাটাস)</th>
+                <th>অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody">
+              <!-- Dynamically populated via admin.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PRODUCTS CATALOG MANAGEMENT -->
+    <section id="panelProducts" class="tab-panel">
+      <div class="tab-action-bar">
+        <div class="action-bar-left">
+          <input 
+            type="search" 
+            id="searchProductsInput" 
+            class="admin-search-input" 
+            placeholder="পোশাকের নাম বা ক্যাটাগরি লিখে খুঁজুন..."
+          >
+        </div>
+        <div>
+          <button id="btnOpenAddProduct" class="btn-add-primary">
+            <span>+ নতুন পোশাক যোগ করুন</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>পোশাকের নাম ও ছবি</th>
+                <th>ক্যাটাগরি</th>
+                <th>বিক্রয় মূল্য</th>
+                <th>স্টক</th>
+                <th>উপলব্ধ সাইজ</th>
+                <th>অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody id="productsTableBody">
+              <!-- Dynamically populated via admin.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Backdrop -->
+  <div id="adminModalBackdrop" class="modal-backdrop"></div>
+
+  <!-- ADD / EDIT PRODUCT MODAL -->
+  <div id="productModal" class="checkout-modal-container" role="dialog" aria-modal="true" style="max-width: 650px;">
+    <div class="modal-header">
+      <div class="modal-title">
+        <span>🧥</span>
+        <span id="productModalTitle">নতুন শীতকালীন পোশাক যোগ করুন</span>
+      </div>
+      <button id="closeProductModalBtn" class="btn-close-drawer">✕</button>
+    </div>
+
+    <form id="productForm" class="modal-body">
+      <div class="checkout-form-grid">
+        <div class="form-group form-group-full">
+          <label class="form-label" for="prodName">পোশাকের নাম (বাংলায়) <span class="required">*</span></label>
+          <input type="text" id="prodName" class="form-input" placeholder="যেমন: প্রিমিয়াম ওয়াটারপ্রুফ পাফার জ্যাকেট" required>
+        </div>
+
+        <div class="form-group form-group-full">
+          <label class="form-label" for="prodNameEn">পোশাকের নাম (English)</label>
+          <input type="text" id="prodNameEn" class="form-input" placeholder="e.g. Premium Waterproof Puffer Jacket">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prodCategory">ক্যাটাগরি <span class="required">*</span></label>
+          <select id="prodCategory" class="form-select" required>
+            <option value="jackets">জ্যাকেট ও কোট (Jackets & Coats)</option>
+            <option value="hoodies">হুডি ও সোয়েটশার্ট (Hoodies)</option>
+            <option value="sweaters">সোয়েটার ও কার্ডিগান (Sweaters)</option>
+            <option value="shawls">শাল ও মাফলার (Shawls & Mufflers)</option>
+            <option value="thermal">থার্মাল ও এক্সেসরিজ (Thermal)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prodStock">স্টক পরিমাণ (সংখ্যায়) <span class="required">*</span></label>
+          <input type="number" id="prodStock" class="form-input" min="0" placeholder="যেমন: 25" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prodPrice">মূল্য (৳ BDT) <span class="required">*</span></label>
+          <input type="number" id="prodPrice" class="form-input" min="0" placeholder="যেমন: 3500" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prodSalePrice">অফার/ডিসকাউন্ট মূল্য (৳ BDT)</label>
+          <input type="number" id="prodSalePrice" class="form-input" min="0" placeholder="যেমন: 2800 (না থাকলে খালি রাখুন)">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prodSizes">সাইজসমূহ (কমা দিয়ে লিখুন)</label>
+          <input type="text" id="prodSizes" class="form-input" placeholder="M, L, XL, XXL">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prodColors">রং সমূহ (কমা দিয়ে লিখুন)</label>
+          <input type="text" id="prodColors" class="form-input" placeholder="Black, Navy Blue, Olive">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prodBadge">স্পেশাল ব্যাজ (ঐচ্ছিক)</label>
+          <input type="text" id="prodBadge" class="form-input" placeholder="Best Seller, Trending, Hot Combo">
+        </div>
+
+        <div class="form-group form-group-full">
+          <label class="form-label" for="prodImage">ছবির ওয়েব লিংক (Image URL)</label>
+          <input type="url" id="prodImage" class="form-input" placeholder="https://images.unsplash.com/photo-...">
+        </div>
+
+        <div class="form-group form-group-full">
+          <label class="form-label" for="prodDesc">পোশাকের বিস্তারিত বর্ণনা ও ফ্যাব্রিক তথ্য</label>
+          <textarea id="prodDesc" class="form-textarea" placeholder="ফ্যাব্রিকের কোয়ালিটি, উইন্ডপ্রুফ ফিচার, কলার ইত্যাদি সম্পর্কে লিখুন..."></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding-left:0; padding-right:0;">
+        <button type="button" class="btn-back-store" onclick="Admin.closeModal()">বাতিল</button>
+        <button type="submit" class="btn-confirm-order">
+          <span>পোশাকটি সংরক্ষণ করুন ➔</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- INVOICE / CASH MEMO VIEW MODAL -->
+  <div id="invoiceModal" class="checkout-modal-container" role="dialog" aria-modal="true" style="max-width: 620px;">
+    <div class="modal-header">
+      <div class="modal-title">
+        <span>📄</span>
+        <span>অর্ডার ইনভয়েস ও ক্যাশ মেমো</span>
+      </div>
+      <button id="closeInvoiceModalBtn" class="btn-close-drawer">✕</button>
+    </div>
+
+    <div class="modal-body" id="invoiceModalContent">
+      <!-- Injected by admin.js -->
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-back-store" onclick="Admin.closeModal()">বন্ধ করুন</button>
+      <button type="button" id="btnPrintInvoice" class="btn-confirm-order" style="background:#0284c7;">
+        <span>🖨️ প্রিন্ট করুন (Print Invoice)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts -->
+  <script src="js/api.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

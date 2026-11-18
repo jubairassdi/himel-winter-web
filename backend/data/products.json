@@ -1,0 +1,316 @@
+[
+  {
+    "id": "prod-1",
+    "name": "হিমালয়ান আল্ট্রা-ওয়ার্ম পাফার জ্যাকেট",
+    "nameEn": "Himalayan Ultra-Warm Puffer Jacket",
+    "category": "jackets",
+    "price": 3800,
+    "salePrice": 2950,
+    "description": "ঘন শীতে চরম উষ্ণতা প্রদানকারী প্রিমিয়াম ওয়াটারপ্রুফ পাফার জ্যাকেট। উচ্চমানের ডাউন ফিলিং, উইন্ডপ্রুফ জিপার এবং থার্মাল ইনার হুড সহ তৈরি। বাইকার ও ট্রাভেলারদের জন্য সেরা পছন্দ।",
+    "image": "https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "colors": [
+      "Black",
+      "Navy Blue",
+      "Olive Green"
+    ],
+    "stock": 25,
+    "rating": 4.9,
+    "reviewsCount": 38,
+    "isFeatured": true,
+    "badge": "Best Seller",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-2",
+    "name": "প্রিমিয়াম কটন ফ্লিস উইন্টার হুডি",
+    "nameEn": "Heavyweight Cotton Fleece Hoodie",
+    "category": "hoodies",
+    "price": 1850,
+    "salePrice": 1450,
+    "description": "৩৫০+ জিএসএম পিওর কটন ফ্লিস দিয়ে তৈরি আরামদায়ক ও স্টাইলিশ উইন্টার হুডি। ডাবল লেয়ার হুড, ড্রস্ট্রিং এবং চওড়া ক্যাঙ্গারু পকেট। ধোয়ার পরও কালার ও ফ্যাব্রিক নষ্ট হবে না।",
+    "image": "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Jet Black",
+      "Heather Grey",
+      "Maroon",
+      "Forest Green"
+    ],
+    "stock": 40,
+    "rating": 4.8,
+    "reviewsCount": 64,
+    "isFeatured": true,
+    "badge": "Trending",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-3",
+    "name": "কাশ্মীরি স্টাইল পিওর উলের শাল",
+    "nameEn": "Kashmiri Pattern Woolen Shawl / Chador",
+    "category": "shawls",
+    "price": 2400,
+    "salePrice": 1890,
+    "description": "ঐতিহ্যবাহী সূচিকর্ম ও প্রিমিয়াম সফট উলে তৈরি জেনুইন কাশ্মীরি স্টাইল শাল। অত্যন্ত মার্জিত এবং নারী-পুরুষ উভয়ের পরিধানযোগ্য। বিয়ে বা যে কোনো অনুষ্ঠানে আভিজাত্যের ছোঁয়া এনে দেয়।",
+    "image": "https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "Free Size"
+    ],
+    "colors": [
+      "Camel Brown",
+      "Royal Blue",
+      "Maroon",
+      "Charcoal"
+    ],
+    "stock": 18,
+    "rating": 5,
+    "reviewsCount": 29,
+    "isFeatured": true,
+    "badge": "Popular",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-4",
+    "name": "মেরিনো উল টার্টলনেক সোয়েটার",
+    "nameEn": "Merino Wool Turtleneck Sweater",
+    "category": "sweaters",
+    "price": 2200,
+    "salePrice": 1750,
+    "description": "সফট ও লাইটওয়েট মেরিনো ব্লেন্ড উলের আরামদায়ক টার্টলনেক সোয়েটার। ব্লেজার বা জ্যাকেটের নিচে পরার জন্য অত্যন্ত উপযোগী। সারাদিন পরে থাকলেও বিন্দুমাত্র অস্বস্তি লাগে না।",
+    "image": "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Off White",
+      "Black",
+      "Burgundy"
+    ],
+    "stock": 24,
+    "rating": 4.7,
+    "reviewsCount": 22,
+    "isFeatured": true,
+    "badge": "New",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-5",
+    "name": "ক্লাসিক উইন্টার উলেন ওভারকোট",
+    "nameEn": "Classic Tailored Winter Wool Overcoat",
+    "category": "jackets",
+    "price": 5200,
+    "salePrice": 4200,
+    "description": "লং ফরমাল ও ক্যাজুয়াল স্টাইলের ভারী উলের ট্রেঞ্চ ওভারকোট। শীতে স্মার্ট ও এক্সিকিউটিভ লুক নিশ্চিত করে। ডিপ সাইড পকেট ও ভেতর পকেট সহ আরামদায়ক সাটিন লাইনিং।",
+    "image": "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "colors": [
+      "Charcoal Grey",
+      "Camel",
+      "Midnight Navy"
+    ],
+    "stock": 15,
+    "rating": 4.9,
+    "reviewsCount": 17,
+    "isFeatured": false,
+    "badge": "Premium",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-6",
+    "name": "থার্মাল বেসলেয়ার সেট (টপ + বটম)",
+    "nameEn": "Thermal Underwear Base Layer Set",
+    "category": "thermal",
+    "price": 1450,
+    "salePrice": 1100,
+    "description": "শরীরকে সবসময় স্বাভাবিক তাপমাত্রায় রাখার জন্য থার্মাল ইনার সেট। সফট মাইক্রোফ্লিস লাইনিং ও ব্রিদেবল স্ট্রেচ ফ্যাব্রিক। যে কোনো পোশাকের নিচে একদম স্লিম ফিট হয়ে থাকে।",
+    "image": "https://images.unsplash.com/photo-1516762689617-e1cffcef479d?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "colors": [
+      "Dark Grey",
+      "Black"
+    ],
+    "stock": 50,
+    "rating": 4.8,
+    "reviewsCount": 51,
+    "isFeatured": false,
+    "badge": "Must Have",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-7",
+    "name": "বম্বার জ্যাকেট উইথ ফ্লিস লাইনিং",
+    "nameEn": "Fleece-Lined Winter Bomber Jacket",
+    "category": "jackets",
+    "price": 3100,
+    "salePrice": 2450,
+    "description": "আরামদায়ক রিবড কলার ও কাফ সহ উইন্ডপ্রুফ নাইলন শেল এবং নরম ফ্লিস লাইনিং বম্বার জ্যাকেট। বাইকিং এবং দৈনন্দিন ব্যবহারের জন্য অতুলনীয় স্টাইল ও সুরক্ষা।",
+    "image": "https://images.unsplash.com/photo-1548883354-7622d03aca27?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Army Green",
+      "Black",
+      "Navy"
+    ],
+    "stock": 22,
+    "rating": 4.6,
+    "reviewsCount": 19,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-8",
+    "name": "নর্ডিক প্যাটার্ন নিটেড কার্ডিগান",
+    "nameEn": "Nordic Pattern Cable Knit Cardigan",
+    "category": "sweaters",
+    "price": 2600,
+    "salePrice": 2100,
+    "description": "হ্যান্ড-নিট ফিলিং ও প্রিমিয়াম উলের ক্যাবল নিট বোতামযুক্ত কার্ডিগান। ঠান্ডা হাওয়ায় অত্যন্ত আরামদায়ক এবং যেকোনো শার্টের সাথে দারুণ কম্বিনেশন তৈরি করে।",
+    "image": "https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Beige",
+      "Navy Blue",
+      "Rust Brown"
+    ],
+    "stock": 20,
+    "rating": 4.7,
+    "reviewsCount": 15,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-9",
+    "name": "উইন্টার কম্বো প্যাক: বিনি টুপি + মাফলার + টাচস্ক্রিন গ্লাভস",
+    "nameEn": "Winter 3-in-1 Beanie, Muffler & Gloves Set",
+    "category": "thermal",
+    "price": 950,
+    "salePrice": 699,
+    "description": "একসাথে তিনটি শীতের অত্যাবশ্যকীয় এক্সেসরিজ: মোটা উলের বিনি ক্যাপ, সফট মাফলার ও মোবাইল চালানোর উপযোগী টাচস্ক্রিন গ্লাভস। শীতে কুয়াশা ও ঠান্ডার বিরুদ্ধে সম্পূর্ণ প্রোটেকশন।",
+    "image": "https://images.unsplash.com/photo-1514866726862-0f081731e63f?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "Free Size"
+    ],
+    "colors": [
+      "Black",
+      "Grey",
+      "Navy",
+      "Coffee"
+    ],
+    "stock": 60,
+    "rating": 4.9,
+    "reviewsCount": 88,
+    "isFeatured": true,
+    "badge": "Hot Combo",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-10",
+    "name": "ওভারসাইজড ড্রপ-শোল্ডার জিপ হুডি",
+    "nameEn": "Oversized Drop-Shoulder Zip Hoodie",
+    "category": "hoodies",
+    "price": 2100,
+    "salePrice": 1650,
+    "description": "ট্রেন্ডি কোরিয়ান ড্রপ শোল্ডার কাট, ফুল মেটাল জিপার ও হেভিওয়েট ফ্লিস ফ্যাব্রিক। জিম, ক্যাজুয়াল আউটিং কিংবা আড্ডার জন্য বর্তমানে তরুণদের এক নম্বর চয়েজ।",
+    "image": "https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Charcoal",
+      "Sage Green",
+      "Coffee Brown"
+    ],
+    "stock": 28,
+    "rating": 4.8,
+    "reviewsCount": 34,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-11",
+    "name": "প্রিমিয়াম পশমিনা উল মাফলার",
+    "nameEn": "Luxury Pashmina Blend Muffler",
+    "category": "shawls",
+    "price": 1200,
+    "salePrice": 850,
+    "description": "সুপার সফট ও মসৃণ টেক্সচারের আধুনিক প্রিন্ট মাফলার। স্যুট, ব্লেজার, জ্যাকেট বা কুর্তির সাথে সমানভাবে মানানসই। অত্যন্ত হালকা ও উষ্ণ।",
+    "image": "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "Free Size"
+    ],
+    "colors": [
+      "Plaid Red",
+      "Classic Houndstooth",
+      "Solid Grey"
+    ],
+    "stock": 35,
+    "rating": 4.8,
+    "reviewsCount": 42,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  },
+  {
+    "id": "prod-12",
+    "name": "কর্ডরয় উইন্টার শার্ট জ্যাকেট (Shacket)",
+    "nameEn": "Heavy Corduroy Winter Shacket",
+    "category": "jackets",
+    "price": 2500,
+    "salePrice": 1950,
+    "description": "শীতের জন্য পারফেক্ট হেভি কর্ডরয় ফ্যাব্রিকের ওভারশার্ট বা শ্যাকেট। ডুয়াল ফ্ল্যাপ চেস্ট পকেট সহ আধুনিক কার্ভড হেম কাট। টি-শার্টের ওপর খুলে বা বন্ধ করে পরার চমৎকার পোশাক।",
+    "image": "https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&w=800&q=80",
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "colors": [
+      "Camel Brown",
+      "Olive Green",
+      "Charcoal Black"
+    ],
+    "stock": 19,
+    "rating": 4.7,
+    "reviewsCount": 25,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-18T05:58:48.180Z"
+  }
+]

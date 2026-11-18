@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>হিমেল উইন্টার - প্রিমিয়াম শীতকালীন পোশাক সম্ভার | Himel Winter Clothing</title>
+  <meta name="description" content="শীতের সেরা প্রিমিয়াম জ্যাকেট, ফ্লিস হুডি, কাশ্মীরি শাল, সোয়েটার ও উইন্টার কম্বো প্যাক। ক্যাশ অন ডেলিভারি সারা বাংলাদেশে।">
+  
+  <!-- Google Fonts: Hind Siliguri for beautiful Bengali typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/cart.css">
+</head>
+<body>
+
+  <!-- Top Announcement Bar -->
+  <aside class="top-bar" aria-label="বিশেষ ঘোষণা">
+    ❄️ <strong>শীতকালীন ধামাকা অফার!</strong> যেকোনো অর্ডারে পান ২০% অতিরিক্ত ডিসকাউন্ট। কুপন কোড: 
+    <span class="code-badge">WINTER20</span> | ক্যাশ অন ডেলিভারি সারা বাংলাদেশে 🚚
+  </aside>
+
+  <!-- Sticky Header & Navbar -->
+  <header class="header">
+    <div class="container navbar">
+      <!-- Brand Logo -->
+      <a href="index.html" class="brand-logo">
+        <div class="brand-icon">❄️</div>
+        <div class="brand-text">
+          HIMEL <span>WINTER</span>
+          <span class="brand-tagline">হিমেল শীতকালীন পোশাক সম্ভার</span>
+        </div>
+      </a>
+
+      <!-- Search Bar -->
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input 
+          type="search" 
+          id="siteSearchInput" 
+          class="search-input" 
+          placeholder="জ্যাকেট, হুডি, সোয়েটার বা শাল খুঁজুন..."
+          autocomplete="off"
+        >
+      </div>
+
+      <!-- Action Navigation -->
+      <div class="nav-actions">
+        <a href="admin.html" class="btn-nav-admin" title="এডমিন ড্যাশবোর্ড দেখুন">
+          <span>⚙️ পরিচালনা (Admin)</span>
+        </a>
+        <button id="openCartBtn" class="cart-button" title="শপিং ব্যাগ দেখুন">
+          <span>🛒 ব্যাগ</span>
+          <span class="cart-badge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-text-content">
+        <div class="hero-tag">
+          <span>❄️ নতুন শীতকালীন কালেকশন ২০২৬</span>
+        </div>
+        <h1 class="hero-title">
+          শীতের চরম উষ্ণতা, <br>
+          <span class="highlight">আপনার প্রিয় স্টাইলে</span>
+        </h1>
+        <p class="hero-description">
+          প্রিমিয়াম উইন্ডপ্রুফ পাফার জ্যাকেট, ভারী কটন ফ্লিস হুডি, ঐতিহ্যবাহী কাশ্মীরি শাল এবং কমফোর্টেবল সোয়েটারের সেরা সমাহার। সহজে অর্ডার করুন, পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন।
+        </p>
+        <div class="hero-cta-group">
+          <a href="#catalog" class="btn-primary">
+            <span>পোশাক কালেকশন দেখুন ➔</span>
+          </a>
+          <button class="btn-secondary" onclick="document.getElementById('siteSearchInput').focus()">
+            <span>অফার ও ডিসকাউন্ট 🔥</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="hero-card">
+          <img 
+            src="https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=800&q=80" 
+            alt="হিমালয়ান আল্ট্রা-ওয়ার্ম পাফার জ্যাকেট"
+          >
+          <div class="hero-floating-badge">
+            <div>
+              <div class="hero-badge-title">হিমালয়ান পাফার জ্যাকেট</div>
+              <div style="font-size: 0.78rem; color: #94a3b8;">ওয়াটারপ্রুফ ও উইন্ডপ্রুফ</div>
+            </div>
+            <div class="hero-badge-price">৳২,৯৫০</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust Features Strip -->
+  <section class="features-strip">
+    <div class="container features-grid">
+      <div class="feature-box">
+        <div class="feature-icon-box">💵</div>
+        <div>
+          <h4 class="feature-title">ক্যাশ অন ডেলিভারি</h4>
+          <p class="feature-desc">পণ্য হাতে পেয়ে চেক করে মূল্য দিন</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div class="feature-icon-box">⚡</div>
+        <div>
+          <h4 class="feature-title">দ্রুত হোম ডেলিভারি</h4>
+          <p class="feature-desc">ঢাকা সিটিতে ২৪-৪৮ ঘণ্টার মধ্যে</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div class="feature-icon-box">🔄</div>
+        <div>
+          <h4 class="feature-title">৭ দিনের সহজ এক্সচেঞ্জ</h4>
+          <p class="feature-desc">সাইজ না মিললে সহজে পরিবর্তন করুন</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div class="feature-icon-box">⭐</div>
+        <div>
+          <h4 class="feature-title">১০০% কোয়ালিটি গ্যারান্টি</h4>
+          <p class="feature-desc">অরিজিনাল ফ্লিস ও মেরিনো উল ফ্যাব্রিক</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Storefront Catalog Section -->
+  <main id="catalog" class="store-section">
+    <div class="container">
+      
+      <!-- Section Title -->
+      <div class="section-header">
+        <h2 class="section-title">আমাদের শীতকালীন সম্ভার</h2>
+        <p class="section-subtitle">আপনার পছন্দসই ক্যাটাগরি বেছে নিন এবং ঘরে বসেই অর্ডার করুন</p>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="category-filter-list">
+        <button class="btn-category active" data-category="all">
+          <span>🧥 সব পণ্য</span>
+        </button>
+        <button class="btn-category" data-category="jackets">
+          <span>ভিতর ও বাইরের জ্যাকেট</span>
+        </button>
+        <button class="btn-category" data-category="hoodies">
+          <span>হুডি ও সোয়েটশার্ট</span>
+        </button>
+        <button class="btn-category" data-category="sweaters">
+          <span>সোয়েটার ও কার্ডিগান</span>
+        </button>
+        <button class="btn-category" data-category="shawls">
+          <span>শাল ও মাফলার</span>
+        </button>
+        <button class="btn-category" data-category="thermal">
+          <span>থার্মাল ও কম্বো প্যাক</span>
+        </button>
+      </div>
+
+      <!-- Filter & Sort Toolbar -->
+      <div class="filter-toolbar">
+        <div id="productsCount" class="products-count">
+          পণ্য লোড হচ্ছে...
+        </div>
+
+        <div class="toolbar-controls">
+          <!-- Price Filter -->
+          <select id="priceFilterSelect" class="filter-select" aria-label="মূল্য পরিসীমা">
+            <option value="all">সব মূল্যের পণ্য</option>
+            <option value="under1000">৳১,০০০ এর নিচে</option>
+            <option value="1000to2500">৳১,০০০ থেকে ৳২,৫০০</option>
+            <option value="over2500">৳২,৫০০ এর উপরে</option>
+          </select>
+
+          <!-- Sort Filter -->
+          <select id="sortSelect" class="filter-select" aria-label="সাজানো">
+            <option value="featured">জনপ্রিয় / ফিচার্ড</option>
+            <option value="price-asc">দাম: কম থেকে বেশি</option>
+            <option value="price-desc">দাম: বেশি থেকে কম</option>
+            <option value="rating">সর্বোচ্চ রেটিং</option>
+            <option value="newest">নতুন আগমন</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Products Grid -->
+      <div id="productsGrid" class="products-grid">
+        <!-- Rendered dynamically via app.js -->
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Slide-out Shopping Cart Drawer -->
+  <div id="cartBackdrop" class="drawer-backdrop"></div>
+  <aside id="cartDrawer" class="cart-drawer" aria-label="শপিং ব্যাগ">
+    <div class="cart-header">
+      <div class="cart-header-title">
+        <span>🛒</span>
+        <span>আপনার শপিং ব্যাগ</span>
+        <span id="drawerItemCount">0 টি পণ্য</span>
+      </div>
+      <button id="closeCartBtn" class="btn-close-drawer" title="বন্ধ করুন">✕</button>
+    </div>
+
+    <!-- Items List Scroll Area -->
+    <div id="cartItemsList" class="cart-items-body">
+      <!-- Items dynamically injected by cart.js -->
+    </div>
+
+    <!-- Cart Footer & Summary -->
+    <div class="cart-footer">
+      <!-- Promo Coupon Form -->
+      <form id="cartCouponForm" class="coupon-box">
+        <input 
+          type="text" 
+          id="cartCouponInput" 
+          class="coupon-input" 
+          placeholder="কুপন কোড (যেমন: WINTER20)"
+        >
+        <button type="submit" class="btn-coupon-apply">প্রয়োগ</button>
+      </form>
+      <div id="couponAppliedBox" class="coupon-applied-tag" style="display: none;"></div>
+
+      <!-- Delivery Area Selector -->
+      <div class="delivery-selector">
+        <div class="delivery-selector-title">ডেলিভারি লোকেশন বেছে নিন:</div>
+        <div class="delivery-options">
+          <label class="delivery-option-label">
+            <input type="radio" name="deliveryLocation" id="deliveryDhaka" value="dhaka" checked>
+            <span>ঢাকা সিটির ভেতরে (৳৬০)</span>
+          </label>
+          <label class="delivery-option-label">
+            <input type="radio" name="deliveryLocation" id="deliveryOutside" value="outside">
+            <span>ঢাকার বাইরে (৳১২০)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Pricing Summary Breakdown -->
+      <div class="cart-summary-row">
+        <span>সাবটোটাল</span>
+        <span id="cartSubtotal">৳০</span>
+      </div>
+      <div id="cartDiscountRow" class="cart-summary-row" style="display: none; color: #059669; font-weight: 600;">
+        <span>ডিসকাউন্ট ছাড়</span>
+        <span id="cartDiscount">-৳০</span>
+      </div>
+      <div class="cart-summary-row">
+        <span>ডেলিভারি চার্জ</span>
+        <span id="cartDeliveryFee">৳৬০</span>
+      </div>
+      <div class="cart-summary-row total-row">
+        <span>সর্বমোট (Total)</span>
+        <span id="cartGrandTotal">৳০</span>
+      </div>
+
+      <button id="btnProceedCheckout" class="btn-checkout-drawer">
+        <span>অর্ডার সম্পন্ন করতে এগিয়ে যান ➔</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Checkout Modal Container -->
+  <div id="checkoutBackdrop" class="modal-backdrop"></div>
+  <div id="checkoutModal" class="checkout-modal-container" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <div class="modal-title">
+        <span>📦</span>
+        <span>অর্ডার কনফার্মেশন ফর্ম</span>
+      </div>
+      <button id="closeCheckoutBtn" class="btn-close-drawer">✕</button>
+    </div>
+
+    <form id="checkoutForm" class="modal-body">
+      <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 16px;">
+        দয়া করে আপনার সঠিক তথ্য দিন। পণ্য পৌঁছানোর আগে আমাদের প্রতিনিধি আপনার সাথে ফোনে যোগাযোগ করবে।
+      </p>
+
+      <div class="checkout-form-grid">
+        <div class="form-group">
+          <label class="form-label" for="custName">আপনার পুরো নাম <span class="required">*</span></label>
+          <input type="text" id="custName" class="form-input" placeholder="যেমন: মোঃ সাকিব হোসেন" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="custPhone">১১ ডিজিটের মোবাইল নম্বর <span class="required">*</span></label>
+          <input type="tel" id="custPhone" class="form-input" placeholder="যেমন: 01712345678" required>
+        </div>
+
+        <div class="form-group form-group-full">
+          <label class="form-label" for="custDistrict">জেলা / শহর <span class="required">*</span></label>
+          <select id="custDistrict" class="form-select" required>
+            <option value="ঢাকা (Dhaka)">ঢাকা (Dhaka)</option>
+            <option value="চট্টগ্রাম (Chattogram)">চট্টগ্রাম (Chattogram)</option>
+            <option value="রাজশাহী (Rajshahi)">রাজশাহী (Rajshahi)</option>
+            <option value="খুলনা (Khulna)">খুলনা (Khulna)</option>
+            <option value="বরিশাল (Barishal)">বরিশাল (Barishal)</option>
+            <option value="সিলেট (Sylhet)">সিলেট (Sylhet)</option>
+            <option value="রংপুর (Rangpur)">রংপুর (Rangpur)</option>
+            <option value="ময়মনসিংহ (Mymensingh)">ময়মনসিংহ (Mymensingh)</option>
+            <option value="অন্যান্য জেলা (Other District)">অন্যান্য জেলা (Other District)</option>
+          </select>
+        </div>
+
+        <div class="form-group form-group-full">
+          <label class="form-label" for="custAddress">সম্পূর্ণ ডেলিভারি ঠিকানা <span class="required">*</span></label>
+          <textarea id="custAddress" class="form-textarea" placeholder="বাড়ি নং, রোড নং, এলাকা / থানা..." required></textarea>
+        </div>
+
+        <div class="form-group form-group-full">
+          <label class="form-label" for="custNotes">ডেলিভারি সংক্রান্ত কোনো বিশেষ নোট (ঐচ্ছিক)</label>
+          <input type="text" id="custNotes" class="form-input" placeholder="যেমন: শুক্রবার সকালে ডেলিভারি দিবেন বা আসার আগে কল করবেন">
+        </div>
+
+        <!-- Payment Method -->
+        <div class="form-group form-group-full">
+          <label class="form-label">পেমেন্ট মাধ্যম নির্বাচন করুন:</label>
+          <div class="payment-methods-grid">
+            <label class="payment-card-label selected">
+              <input type="radio" name="paymentOption" value="Cash on Delivery" checked style="display:none;">
+              <span style="font-size:1.4rem;">💵</span>
+              <div class="payment-card-text">
+                <strong>ক্যাশ অন ডেলিভারি (COD)</strong>
+                <span>পণ্য হাতে পেয়ে চেক করে টাকা দিন</span>
+              </div>
+            </label>
+            <label class="payment-card-label">
+              <input type="radio" name="paymentOption" value="bKash / Nagad" style="display:none;">
+              <span style="font-size:1.4rem;">📱</span>
+              <div class="payment-card-text">
+                <strong>বিকাশ / নগদ (Send Money)</strong>
+                <span>অর্ডার করার পর পার্সোনাল নম্বরে পেমেন্ট</span>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Order items preview inside modal -->
+      <div class="checkout-order-summary">
+        <div class="checkout-summary-title">অর্ডার সারাংশ:</div>
+        <div id="checkoutItemsReview"></div>
+        <div style="display:flex; justify-content:space-between; margin-top:8px; font-weight:800; font-size:1.05rem; border-top:1px dashed #cbd5e1; padding-top:8px;">
+          <span>মোট প্রদেয় টাকা:</span>
+          <span id="checkoutModalTotal" style="color:#0f172a;">৳০</span>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding-left:0; padding-right:0; margin-top:16px;">
+        <button type="submit" id="btnSubmitOrder" class="btn-confirm-order">
+          <span>অর্ডার নিশ্চিত করুন (Confirm Order) ➔</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Quick View Modal -->
+  <div id="quickViewBackdrop" class="modal-backdrop"></div>
+  <div id="quickViewModal" class="quick-view-container" role="dialog" aria-modal="true">
+    <div class="quick-view-media">
+      <img id="qvImage" src="" alt="শীতের পোশাক">
+    </div>
+    <div class="quick-view-details">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <span id="qvCategory" class="qv-category">জ্যাকেট</span>
+        <button id="closeQvBtn" class="btn-close-drawer" style="margin-top:-8px; margin-right:-8px;">✕</button>
+      </div>
+      
+      <h2 id="qvTitle" class="qv-title">পোশাকের নাম</h2>
+      
+      <div class="qv-price-row">
+        <span id="qvSalePrice" class="qv-sale-price">৳০</span>
+        <span id="qvOldPrice" class="qv-old-price">৳০</span>
+      </div>
+
+      <div id="qvStockStatus" style="font-size:0.85rem; font-weight:700; margin-bottom:12px;">ইন স্টক</div>
+      
+      <p id="qvDesc" class="qv-desc">বর্ণনা লোড হচ্ছে...</p>
+
+      <!-- Size Selection -->
+      <div class="option-group-title">সাইজ বেছে নিন:</div>
+      <div id="qvSizesList" class="size-pills-row"></div>
+
+      <!-- Color Selection -->
+      <div class="option-group-title">রং বেছে নিন:</div>
+      <div id="qvColorsList" class="color-pills-row"></div>
+
+      <!-- Quantity Stepper -->
+      <div class="option-group-title">পরিমাণ:</div>
+      <div style="display:flex; align-items:center; gap:16px; margin-bottom:20px;">
+        <div class="qty-stepper">
+          <button id="qvQtyDec" class="qty-btn" type="button">-</button>
+          <span id="qvQtyValue" class="qty-value">1</span>
+          <button id="qvQtyInc" class="qty-btn" type="button">+</button>
+        </div>
+      </div>
+
+      <div class="qv-action-row">
+        <button id="btnQvAddToCart" class="btn-primary" style="flex:1; justify-content:center;">
+          <span>🛒 ব্যাগে যোগ করুন</span>
+        </button>
+        <button id="btnQvBuyNow" class="btn-primary" style="background:#0f172a; flex:1; justify-content:center;">
+          <span>⚡ এখনই অর্ডার করুন</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Success Modal with Cash Memo -->
+  <div id="successBackdrop" class="modal-backdrop"></div>
+  <div id="orderSuccessModal" class="success-modal-container" role="dialog" aria-modal="true">
+    <div class="success-icon-box">✓</div>
+    <h2 class="success-title">অভিনন্দন! আপনার অর্ডারটি নিশ্চিত হয়েছে</h2>
+    <div id="successOrderId" class="success-order-id">অর্ডার নং: ORD-2026-XXXX</div>
+    <p style="font-size:0.92rem; color:#64748b; margin-bottom:20px;">
+      ধন্যবাদ আমাদের সাথে কেনাকাটা করার জন্য। আমাদের প্রতিনিধি খুব শীঘ্রই ফোন করে অর্ডার কনফার্ম করবেন।
+    </p>
+
+    <!-- Invoice Card -->
+    <div id="successInvoiceContent" class="invoice-preview-card">
+      <!-- Injected by checkout.js -->
+    </div>
+
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <button class="btn-primary" onclick="window.print()" style="background:#0284c7;">
+        <span>🖨️ ইনভয়েস প্রিন্ট করুন</span>
+      </button>
+      <button id="closeSuccessModalBtn" class="btn-secondary" style="background:#0f172a; border-color:#0f172a;">
+        <span>আরও কেনাকাটা করুন ➔</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notifications Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-grid">
+      <div>
+        <div class="footer-brand">
+          <div class="brand-icon">❄️</div>
+          <span>HIMEL WINTER</span>
+        </div>
+        <p class="footer-text">
+          বাংলাদেশের শীর্ষস্থানীয় অনলাইন উইন্টার ফ্যাশন ব্র্যান্ড। প্রিমিয়াম কোয়ালিটির শীতবস্ত্র সরাসরি গ্রাহকের দরজায় সুলভ মূল্যে পৌঁছে দেওয়াই আমাদের লক্ষ্য।
+        </p>
+        <div style="font-size:0.85rem; color:#94a3b8;">
+          🔒 ১০০% নিরাপদ চেকআউট এবং জেনুইন কোয়ালিটি গ্যারান্টি
+        </div>
+      </div>
+
+      <div>
+        <h4 class="footer-heading">ক্যাটাগরি</h4>
+        <ul class="footer-links">
+          <li><a href="#catalog">জ্যাকেট ও কোট</a></li>
+          <li><a href="#catalog">উইন্টার হুডি ও সোয়েটশার্ট</a></li>
+          <li><a href="#catalog">কাশ্মীরি শাল ও চাদর</a></li>
+          <li><a href="#catalog">মেরিনো উল সোয়েটার</a></li>
+          <li><a href="#catalog">থার্মাল ইনার ও টুপি-গ্লাভস</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h4 class="footer-heading">সহায়তা ও নীতি</h4>
+        <ul class="footer-links">
+          <li><a href="#catalog">ডেলিভারি চার্জ ও সময়</a></li>
+          <li><a href="#catalog">পণ্য পরিবর্তন ও এক্সচেঞ্জ পলিসি</a></li>
+          <li><a href="#catalog">ক্যাশ অন ডেলিভারি নিয়মাবলী</a></li>
+          <li><a href="admin.html">এডমিন লগইন / ড্যাশবোর্ড</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h4 class="footer-heading">যোগাযোগ ও হেল্পলাইন</h4>
+        <div class="footer-contact-item">
+          <span>📍</span>
+          <span>উত্তরা সেক্টর ১১, ঢাকা - ১২৩০, বাংলাদেশ</span>
+        </div>
+        <div class="footer-contact-item">
+          <span>📞</span>
+          <span>+880 1712-345678 (সকাল ৯টা - রাত ১০টা)</span>
+        </div>
+        <div class="footer-contact-item">
+          <span>✉️</span>
+          <span>support@himelwinter.com</span>
+        </div>
+        <div style="margin-top:14px; font-size:0.82rem; color:#94a3b8;">
+          পেমেন্ট পার্টনার: ক্যাশ অন ডেলিভারি, বিকাশ, নগদ
+        </div>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      &copy; ২০২৬ HIMEL Winter Store. সর্বস্বত্ব সংরক্ষিত। তৈরি করা হয়েছে পরিষ্কার ফ্রন্টএন্ড ও ব্যাকএন্ড কাঠামোতে।
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/api.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/checkout.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
