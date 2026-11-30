@@ -21,7 +21,8 @@ const Cart = {
   loadState() {
     try {
       const storedItems = localStorage.getItem(this.STORAGE_KEY);
-      this.items = storedItems ? JSON.parse(storedItems) : [];
+      const parsed = storedItems ? JSON.parse(storedItems) : [];
+      this.items = Array.isArray(parsed) ? parsed.filter(i => i && i.key && i.productId && typeof i.quantity === 'number' && !isNaN(i.quantity) && i.quantity > 0) : [];
       this.coupon = localStorage.getItem(this.COUPON_KEY) || '';
       this.deliveryArea = localStorage.getItem(this.DELIVERY_KEY) || 'dhaka';
     } catch (e) {
@@ -43,24 +44,31 @@ const Cart = {
   },
 
   addItem(product, quantity = 1, size = null, color = null) {
+    const rawQty = window.normalizeBanglaDigits ? window.normalizeBanglaDigits(quantity) : quantity;
+    const parsedQty = parseInt(rawQty, 10);
+    const validQty = (!isNaN(parsedQty) && parsedQty > 0) ? parsedQty : 1;
+
     const chosenSize = size || (product.sizes && product.sizes[0]) || 'Free Size';
     const chosenColor = color || (product.colors && product.colors[0]) || 'Standard';
-    const itemKey = `${product.id}-${chosenSize}-${chosenColor}`;
+    const itemKey = `${product.id}__${chosenSize}__${chosenColor}`;
 
     const existingIndex = this.items.findIndex(i => i.key === itemKey);
-    const price = product.salePrice || product.price;
+    const price = window.getEffectivePrice ? window.getEffectivePrice(product) : (product.salePrice || product.price);
+    const currentQtyInThisVariant = existingIndex > -1 ? this.items[existingIndex].quantity : 0;
+    const targetQtyInThisVariant = currentQtyInThisVariant + validQty;
+
+    // Check total quantity across ALL variants of this product already in cart
+    const otherVariantsTotalQty = this.items
+      .filter(i => i.productId === product.id && i.key !== itemKey)
+      .reduce((sum, i) => sum + i.quantity, 0);
+
+    if (typeof product.stock === 'number' && (otherVariantsTotalQty + targetQtyInThisVariant > product.stock)) {
+      throw new Error(`সর্বোচ্চ স্টক উপলব্ধ: ${product.stock} টি (ইতিমধ্যে ব্যাগে আছে: ${otherVariantsTotalQty + currentQtyInThisVariant} টি)`);
+    }
 
     if (existingIndex > -1) {
-      const currentQty = this.items[existingIndex].quantity;
-      const newQty = currentQty + quantity;
-      if (newQty > product.stock) {
-        throw new Error(`সর্বোচ্চ স্টক উপলব্ধ: ${product.stock} টি`);
-      }
-      this.items[existingIndex].quantity = newQty;
+      this.items[existingIndex].quantity = targetQtyInThisVariant;
     } else {
-      if (quantity > product.stock) {
-        throw new Error(`সর্বোচ্চ স্টক উপলব্ধ: ${product.stock} টি`);
-      }
       this.items.push({
         key: itemKey,
         productId: product.id,
@@ -71,7 +79,7 @@ const Cart = {
         image: product.image,
         size: chosenSize,
         color: chosenColor,
-        quantity: quantity,
+        quantity: validQty,
         stock: product.stock
       });
     }
@@ -85,13 +93,19 @@ const Cart = {
     const item = this.items.find(i => i.key === itemKey);
     if (!item) return;
 
-    const qty = parseInt(newQuantity, 10);
-    if (qty <= 0) {
+    const raw = window.normalizeBanglaDigits ? window.normalizeBanglaDigits(newQuantity) : newQuantity;
+    const qty = parseInt(raw, 10);
+    if (isNaN(qty) || qty <= 0) {
       this.removeItem(itemKey);
       return;
     }
 
-    if (item.stock && qty > item.stock) {
+    // Check against total stock for this product across variants
+    const otherVariantsTotalQty = this.items
+      .filter(i => i.productId === item.productId && i.key !== itemKey)
+      .reduce((sum, i) => sum + i.quantity, 0);
+
+    if (typeof item.stock === 'number' && (otherVariantsTotalQty + qty > item.stock)) {
       if (window.showToast) window.showToast(`সর্বোচ্চ উপলব্ধ স্টক ${item.stock} টি`, 'error');
       return;
     }
@@ -275,27 +289,35 @@ const Cart = {
           </div>
         `;
       } else {
-        itemsContainer.innerHTML = summary.items.map(item => `
-          <div class="cart-item" data-key="${item.key}">
-            <button class="cart-item-remove" onclick="Cart.removeItem('${item.key}')" title="মুছে ফেলুন">✕</button>
-            <img src="${item.image}" alt="${item.name}" class="cart-item-img" onerror="this.src='https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=400&q=80'">
-            <div class="cart-item-info">
-              <h4 class="cart-item-title">${item.name}</h4>
-              <div class="cart-item-meta">
-                <span>সাইজ: ${item.size}</span>
-                <span>রং: ${item.color}</span>
-              </div>
-              <div class="cart-item-bottom">
-                <span class="cart-item-price">৳${(item.price * item.quantity).toLocaleString('bn-BD')}</span>
-                <div class="qty-stepper">
-                  <button class="qty-btn" onclick="Cart.updateQuantity('${item.key}', ${item.quantity - 1})">-</button>
-                  <span class="qty-value">${item.quantity}</span>
-                  <button class="qty-btn" onclick="Cart.updateQuantity('${item.key}', ${item.quantity + 1})">+</button>
+        itemsContainer.innerHTML = summary.items.map(item => {
+          const cleanName = window.escapeHtml(item.name);
+          const cleanKey = window.escapeHtml(item.key);
+          const cleanSize = window.escapeHtml(item.size);
+          const cleanColor = window.escapeHtml(item.color);
+          const resolvedSrc = window.resolveImagePath ? window.resolveImagePath(item.image) : (item.image || 'assets/images/placeholder.svg');
+          const cleanImg = window.escapeHtml(resolvedSrc);
+          return `
+            <div class="cart-item" data-key="${cleanKey}">
+              <button type="button" class="cart-item-remove" onclick="Cart.removeItem(this.closest('.cart-item').dataset.key)" title="মুছে ফেলুন">✕</button>
+              <img src="${cleanImg}" alt="${cleanName}" class="cart-item-img" onerror="if(!this.dataset.fallback){this.dataset.fallback=1;if((this.src.indexOf('himalayan-jacket')!==-1||item.productId==='prod-1')&&window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
+              <div class="cart-item-info">
+                <h4 class="cart-item-title">${cleanName}</h4>
+                <div class="cart-item-meta">
+                  <span>সাইজ: ${cleanSize}</span>
+                  <span>রং: ${cleanColor}</span>
+                </div>
+                <div class="cart-item-bottom">
+                  <span class="cart-item-price">৳${(item.price * item.quantity).toLocaleString('bn-BD')}</span>
+                  <div class="qty-stepper">
+                    <button type="button" class="qty-btn" onclick="Cart.updateQuantity(this.closest('.cart-item').dataset.key, ${item.quantity - 1})">-</button>
+                    <span class="qty-value">${item.quantity}</span>
+                    <button type="button" class="qty-btn" onclick="Cart.updateQuantity(this.closest('.cart-item').dataset.key, ${item.quantity + 1})">+</button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
     }
 

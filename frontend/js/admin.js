@@ -39,9 +39,14 @@ const Admin = {
     if (productsEl) {
       productsEl.textContent = (this.stats.totalProducts || 0).toLocaleString('bn-BD');
       const sub = document.getElementById('statProductsSub');
-      if (sub && this.stats.lowStockCount > 0) {
-        sub.textContent = `⚠️ ${this.stats.lowStockCount} টি পণ্যের স্টক কম!`;
-        sub.style.color = '#ef4444';
+      if (sub) {
+        if (this.stats.lowStockCount > 0) {
+          sub.textContent = `⚠️ ${this.stats.lowStockCount} টি পণ্যের স্টক কম!`;
+          sub.style.color = '#ef4444';
+        } else {
+          sub.textContent = 'সব ক্যাটাগরি মিলিয়ে';
+          sub.style.color = '#64748b';
+        }
       }
     }
 
@@ -55,7 +60,7 @@ const Admin = {
   async loadOrders() {
     const tbody = document.getElementById('ordersTableBody');
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:30px;">অর্ডার লোড হচ্ছে...</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:30px;">অর্ডার লোড হচ্ছে...</td></tr>`;
     }
 
     try {
@@ -64,7 +69,7 @@ const Admin = {
       this.renderOrders(this.orders);
     } catch (err) {
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#ef4444; padding:30px;">অর্ডার লোড করা যায়নি: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#ef4444; padding:30px;">অর্ডার লোড করা যায়নি: ${window.escapeHtml(err.message)}</td></tr>`;
       }
     }
   },
@@ -74,38 +79,47 @@ const Admin = {
     if (!tbody) return;
 
     if (!list || list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:40px; color:#64748b;">কোনো অর্ডার পাওয়া যায়নি।</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:40px; color:#64748b;">কোনো অর্ডার পাওয়া যায়নি।</td></tr>`;
       return;
     }
 
     tbody.innerHTML = list.map(order => {
-      const itemsText = order.items.map(i => `${i.name} (${i.size}) × ${i.quantity}`).join('<br>');
-      const dateStr = new Date(order.createdAt).toLocaleDateString('bn-BD', {
+      const items = order.items || [];
+      const itemsText = items.map(i => `${window.escapeHtml(i.name)} (${window.escapeHtml(i.size)}) × ${i.quantity}`).join('<br>');
+      const dateStr = order.createdAt ? new Date(order.createdAt).toLocaleDateString('bn-BD', {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit'
-      });
+      }) : '';
+
+      const cleanId = window.escapeHtml(order.id);
+      const cust = order.customer || {};
+      const cleanName = window.escapeHtml(cust.name || 'সম্মানিত গ্রাহক');
+      const cleanPhone = window.escapeHtml(cust.phone || '');
+      const cleanAddr = window.escapeHtml(cust.address || '');
+      const cleanDistrict = window.escapeHtml(cust.district || '');
+      const cleanPayment = window.escapeHtml(order.paymentMethod || 'Cash on Delivery');
 
       return `
-        <tr>
+        <tr data-order-id="${cleanId}">
           <td>
-            <strong>${order.id}</strong><br>
+            <strong>${cleanId}</strong><br>
             <span style="font-size:0.75rem; color:#64748b;">${dateStr}</span>
           </td>
           <td>
-            <strong>${order.customer.name}</strong><br>
-            <a href="tel:${order.customer.phone}" style="color:#0284c7; font-size:0.85rem;">📞 ${order.customer.phone}</a><br>
-            <span style="font-size:0.78rem; color:#64748b;">${order.customer.address}, ${order.customer.district || ''}</span>
+            <strong>${cleanName}</strong><br>
+            ${cleanPhone ? `<a href="tel:${cleanPhone}" style="color:#0284c7; font-size:0.85rem;">📞 ${cleanPhone}</a><br>` : ''}
+            <span style="font-size:0.78rem; color:#64748b;">${cleanAddr}${cleanDistrict ? ', ' + cleanDistrict : ''}</span>
           </td>
           <td style="font-size:0.85rem; line-height:1.4;">${itemsText}</td>
           <td>
-            <strong style="font-size:1rem; color:#0f172a;">৳${order.total.toLocaleString('bn-BD')}</strong><br>
-            <span style="font-size:0.75rem; color:#64748b;">${order.paymentMethod}</span>
+            <strong style="font-size:1rem; color:#0f172a;">৳${(order.total || 0).toLocaleString('bn-BD')}</strong><br>
+            <span style="font-size:0.75rem; color:#64748b;">${cleanPayment}</span>
           </td>
           <td>
-            <select class="status-select" onchange="Admin.changeOrderStatus('${order.id}', this.value)">
+            <select class="status-select" data-order-id="${cleanId}" onchange="Admin.changeOrderStatus(this.dataset.orderId, this.value)">
               <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>⏳ Pending</option>
               <option value="Confirmed" ${order.status === 'Confirmed' ? 'selected' : ''}>✓ Confirmed</option>
               <option value="Processing" ${order.status === 'Processing' ? 'selected' : ''}>⚙️ Processing</option>
@@ -115,7 +129,7 @@ const Admin = {
             </select>
           </td>
           <td>
-            <button class="btn-icon-action view" onclick="Admin.viewOrderInvoice('${order.id}')" title="ইনভয়েস দেখুন ও প্রিন্ট করুন">📄</button>
+            <button type="button" class="btn-icon-action view" data-order-id="${cleanId}" onclick="Admin.viewOrderInvoice(this.dataset.orderId)" title="ইনভয়েস দেখুন ও প্রিন্ট করুন">📄</button>
           </td>
         </tr>
       `;
@@ -125,8 +139,14 @@ const Admin = {
   async changeOrderStatus(orderId, newStatus) {
     try {
       await Api.updateOrderStatus(orderId, newStatus);
+      // Immediately reflect new status in in-memory orders list
+      const order = this.orders.find(o => o.id === orderId);
+      if (order) order.status = newStatus;
+
       if (window.showToast) window.showToast(`অর্ডার ${orderId} স্ট্যাটাস পরিবর্তন হয়েছে: ${newStatus}`, 'success');
       await this.loadStats();
+      // Reload products catalog too since cancelling restores product stock
+      await this.loadProducts();
     } catch (err) {
       if (window.showToast) window.showToast(err.message, 'error');
       await this.loadOrders();
@@ -142,28 +162,39 @@ const Admin = {
     const content = document.getElementById('invoiceModalContent');
 
     if (content) {
+      const cleanId = window.escapeHtml(order.id);
+      const cust = order.customer || {};
+      const cleanName = window.escapeHtml(cust.name || 'সম্মানিত গ্রাহক');
+      const cleanPhone = window.escapeHtml(cust.phone || '');
+      const cleanAddr = window.escapeHtml(cust.address || '');
+      const cleanDistrict = window.escapeHtml(cust.district || '');
+      const cleanNotes = window.escapeHtml(cust.notes || '');
+      const cleanPayment = window.escapeHtml(order.paymentMethod || 'Cash on Delivery');
+      const cleanStatus = window.escapeHtml(order.status || 'Pending');
+      const cleanCoupon = window.escapeHtml(order.couponCode || 'কুপন');
+
       content.innerHTML = `
         <div style="text-align:center; margin-bottom:20px; border-bottom:2px dashed #cbd5e1; padding-bottom:15px;">
           <h2 style="font-size:1.4rem; color:#0f172a; margin-bottom:4px;">❄️ হিমেল উইন্টার স্টোর (HIMEL)</h2>
           <p style="font-size:0.85rem; color:#64748b;">শীতকালীন পোশাক সম্ভার | গ্রাহক ক্যাশ মেমো / ইনভয়েস</p>
           <div style="display:inline-block; margin-top:8px; padding:4px 12px; background:#e0f2fe; color:#0369a1; border-radius:999px; font-weight:700; font-size:0.85rem;">
-            অর্ডার নং: ${order.id}
+            অর্ডার নং: ${cleanId}
           </div>
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; font-size:0.88rem;">
           <div>
             <strong style="color:#0f172a;">গ্রাহক তথ্য:</strong><br>
-            নাম: ${order.customer.name}<br>
-            ফোন: ${order.customer.phone}<br>
-            ঠিকানা: ${order.customer.address}, ${order.customer.district || ''}<br>
-            ${order.customer.notes ? `<em>নোট: ${order.customer.notes}</em>` : ''}
+            নাম: ${cleanName}<br>
+            ${cleanPhone ? `ফোন: ${cleanPhone}<br>` : ''}
+            ঠিকানা: ${cleanAddr}${cleanDistrict ? ', ' + cleanDistrict : ''}<br>
+            ${cleanNotes ? `<em>নোট: ${cleanNotes}</em>` : ''}
           </div>
           <div style="text-align:right;">
             <strong style="color:#0f172a;">অর্ডার তথ্য:</strong><br>
-            তারিখ: ${new Date(order.createdAt).toLocaleString('bn-BD')}<br>
-            পেমেন্ট: ${order.paymentMethod}<br>
-            বর্তমান অবস্থা: <strong>${order.status}</strong>
+            তারিখ: ${order.createdAt ? new Date(order.createdAt).toLocaleString('bn-BD') : ''}<br>
+            পেমেন্ট: ${cleanPayment}<br>
+            বর্তমান অবস্থা: <strong>${cleanStatus}</strong>
           </div>
         </div>
 
@@ -178,13 +209,13 @@ const Admin = {
             </tr>
           </thead>
           <tbody>
-            ${order.items.map(it => `
+            ${(order.items || []).map(it => `
               <tr>
-                <td style="padding:8px 10px; border:1px solid #e2e8f0;">${it.name}</td>
-                <td style="padding:8px 10px; border:1px solid #e2e8f0;">${it.size} | ${it.color}</td>
+                <td style="padding:8px 10px; border:1px solid #e2e8f0;">${window.escapeHtml(it.name)}</td>
+                <td style="padding:8px 10px; border:1px solid #e2e8f0;">${window.escapeHtml(it.size)} | ${window.escapeHtml(it.color)}</td>
                 <td style="padding:8px 10px; border:1px solid #e2e8f0; text-align:center;">${it.quantity}</td>
-                <td style="padding:8px 10px; border:1px solid #e2e8f0; text-align:right;">৳${it.price.toLocaleString('bn-BD')}</td>
-                <td style="padding:8px 10px; border:1px solid #e2e8f0; text-align:right;">৳${it.itemTotal.toLocaleString('bn-BD')}</td>
+                <td style="padding:8px 10px; border:1px solid #e2e8f0; text-align:right;">৳${(it.price || 0).toLocaleString('bn-BD')}</td>
+                <td style="padding:8px 10px; border:1px solid #e2e8f0; text-align:right;">৳${(it.itemTotal || 0).toLocaleString('bn-BD')}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -193,21 +224,21 @@ const Admin = {
         <div style="width:260px; margin-left:auto; font-size:0.88rem; line-height:1.7;">
           <div style="display:flex; justify-content:space-between;">
             <span>সাবটোটাল:</span>
-            <span>৳${order.subtotal.toLocaleString('bn-BD')}</span>
+            <span>৳${(order.subtotal || 0).toLocaleString('bn-BD')}</span>
           </div>
-          ${order.discount > 0 ? `
+          ${(order.discount || 0) > 0 ? `
             <div style="display:flex; justify-content:space-between; color:#059669; font-weight:600;">
-              <span>ডিসকাউন্ট (${order.couponCode || 'কুপন'}):</span>
+              <span>ডিসকাউন্ট (${cleanCoupon}):</span>
               <span>-৳${order.discount.toLocaleString('bn-BD')}</span>
             </div>
           ` : ''}
           <div style="display:flex; justify-content:space-between;">
             <span>ডেলিভারি চার্জ:</span>
-            <span>৳${order.deliveryFee.toLocaleString('bn-BD')}</span>
+            <span>৳${(order.deliveryFee || 0).toLocaleString('bn-BD')}</span>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:1.1rem; font-weight:800; border-top:2px solid #0f172a; padding-top:6px; margin-top:6px;">
             <span>সর্বমোট পরিশোধ:</span>
-            <span>৳${order.total.toLocaleString('bn-BD')}</span>
+            <span>৳${(order.total || 0).toLocaleString('bn-BD')}</span>
           </div>
         </div>
       `;
@@ -229,8 +260,13 @@ const Admin = {
       this.products = res.data || [];
       this.renderProducts(this.products);
     } catch (err) {
+      if (window.fallbackProducts && window.fallbackProducts.length) {
+        this.products = [...window.fallbackProducts];
+        this.renderProducts(this.products);
+        return;
+      }
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#ef4444; padding:30px;">পণ্য লোড করা যায়নি: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#ef4444; padding:30px;">পণ্য লোড করা যায়নি: ${window.escapeHtml(err.message)}</td></tr>`;
       }
     }
   },
@@ -254,25 +290,35 @@ const Admin = {
 
     tbody.innerHTML = list.map(product => {
       const isLow = product.stock <= 5;
+      const cleanId = window.escapeHtml(product.id);
+      const cleanName = window.escapeHtml(product.name);
+      const cleanNameEn = window.escapeHtml(product.nameEn || '');
+      const cleanCategory = window.escapeHtml(catLabels[product.category] || product.category);
+      const cleanSizes = window.escapeHtml((product.sizes || []).join(', '));
+      const resolvedImg = window.resolveImagePath ? window.resolveImagePath(product.image) : (product.image || 'assets/images/placeholder.svg');
+      const cleanImage = window.escapeHtml(resolvedImg);
+      const effPrice = window.getEffectivePrice ? window.getEffectivePrice(product) : (product.salePrice || product.price);
+      const hasDiscount = typeof product.salePrice === 'number' && product.salePrice >= 0 && product.salePrice < product.price;
+
       return `
-        <tr>
+        <tr data-product-id="${cleanId}">
           <td>
             <div class="table-product-cell">
-              <img src="${product.image}" alt="${product.name}" class="table-thumb" onerror="this.src='https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=200&q=80'">
+              <img src="${cleanImage}" alt="${cleanName}" class="table-thumb" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';if(this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1'){this.src='assets/images/himalayan-jacket.jpg';}else{this.src='assets/images/products/${cleanId}.jpg';}}else if(this.dataset.fallback==='1'){this.dataset.fallback='2';if(window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
               <div>
-                <div class="table-product-title">${product.name}</div>
-                <div class="table-product-sub">${product.nameEn || ''}</div>
+                <div class="table-product-title">${cleanName}</div>
+                <div class="table-product-sub">${cleanNameEn}</div>
               </div>
             </div>
           </td>
           <td>
             <span style="background:#f1f5f9; padding:4px 8px; border-radius:4px; font-weight:600; font-size:0.8rem;">
-              ${catLabels[product.category] || product.category}
+              ${cleanCategory}
             </span>
           </td>
           <td>
-            <strong>৳${(product.salePrice || product.price).toLocaleString('bn-BD')}</strong>
-            ${product.salePrice && product.salePrice < product.price ? `
+            <strong>৳${effPrice.toLocaleString('bn-BD')}</strong>
+            ${hasDiscount ? `
               <br><span style="text-decoration:line-through; font-size:0.78rem; color:#94a3b8;">৳${product.price.toLocaleString('bn-BD')}</span>
             ` : ''}
           </td>
@@ -283,13 +329,13 @@ const Admin = {
           </td>
           <td>
             <span style="font-size:0.8rem; color:#64748b;">
-              ${(product.sizes || []).join(', ')}
+              ${cleanSizes}
             </span>
           </td>
           <td>
             <div class="table-actions">
-              <button class="btn-icon-action" onclick="Admin.openEditProductModal('${product.id}')" title="সম্পাদনা করুন">✏️</button>
-              <button class="btn-icon-action delete" onclick="Admin.confirmDeleteProduct('${product.id}')" title="ডিলিট করুন">🗑️</button>
+              <button type="button" class="btn-icon-action" onclick="Admin.openEditProductModal(this.closest('tr').dataset.productId)" title="সম্পাদনা করুন">✏️</button>
+              <button type="button" class="btn-icon-action delete" onclick="Admin.confirmDeleteProduct(this.closest('tr').dataset.productId)" title="ডিলিট করুন">🗑️</button>
             </div>
           </td>
         </tr>
@@ -343,6 +389,7 @@ const Admin = {
     modals.forEach(m => m.classList.remove('active'));
     const backdrop = document.getElementById('adminModalBackdrop');
     if (backdrop) backdrop.classList.remove('active');
+    document.body.style.overflow = '';
   },
 
   async handleProductFormSubmit(e) {
@@ -352,7 +399,12 @@ const Admin = {
     const nameEn = document.getElementById('prodNameEn').value.trim();
     const category = document.getElementById('prodCategory').value;
     const price = parseFloat(document.getElementById('prodPrice').value);
-    const salePrice = parseFloat(document.getElementById('prodSalePrice').value) || price;
+    const salePriceInput = document.getElementById('prodSalePrice').value.trim();
+    let salePrice = price;
+    if (salePriceInput !== '') {
+      const parsedSp = parseFloat(salePriceInput);
+      if (!isNaN(parsedSp)) salePrice = parsedSp;
+    }
     const stock = parseInt(document.getElementById('prodStock').value, 10) || 0;
     const sizes = document.getElementById('prodSizes').value.split(',').map(s => s.trim()).filter(Boolean);
     const colors = document.getElementById('prodColors').value.split(',').map(c => c.trim()).filter(Boolean);
@@ -360,9 +412,28 @@ const Admin = {
     const badge = document.getElementById('prodBadge').value.trim();
     const description = document.getElementById('prodDesc').value.trim();
 
-    if (!name || isNaN(price)) {
+    if (!name || isNaN(price) || price < 0) {
       if (window.showToast) window.showToast('দয়া করে নাম এবং সঠিক মূল্য প্রদান করুন।', 'error');
       return;
+    }
+    if (salePrice > price) {
+      if (window.showToast) window.showToast('ডিসকাউন্ট মূল্য সাধারণ মূল্যের চেয়ে বেশি হতে পারে না।', 'error');
+      return;
+    }
+
+    // Strict image & model safety validation (NO female models, NO human heads/faces)
+    if (window.validateImageSafety) {
+      const safety = window.validateImageSafety(image, { name, nameEn, description, category, badge });
+      if (!safety.valid) {
+        if (window.showToast) {
+          window.showToast(safety.error, 'error');
+        } else {
+          alert(safety.error);
+        }
+        const imgInput = document.getElementById('prodImage');
+        if (imgInput) imgInput.focus();
+        return;
+      }
     }
 
     const payload = {
@@ -459,12 +530,20 @@ const Admin = {
     const searchOrders = document.getElementById('searchOrdersInput');
     if (searchOrders) {
       searchOrders.addEventListener('input', (e) => {
-        const query = e.target.value.toLowerCase().trim();
-        const filtered = this.orders.filter(o => 
-          o.id.toLowerCase().includes(query) ||
-          (o.customer.name && o.customer.name.toLowerCase().includes(query)) ||
-          (o.customer.phone && o.customer.phone.includes(query))
-        );
+        const raw = e.target.value.toLowerCase().trim();
+        const normalized = window.normalizeBanglaDigits ? window.normalizeBanglaDigits(raw) : raw;
+        const filtered = this.orders.filter(o => {
+          if (!o) return false;
+          const cust = o.customer || {};
+          return (
+            (o.id && o.id.toLowerCase().includes(raw)) ||
+            (cust.name && cust.name.toLowerCase().includes(raw)) ||
+            (cust.phone && (cust.phone.includes(raw) || cust.phone.includes(normalized))) ||
+            (cust.district && cust.district.toLowerCase().includes(raw)) ||
+            (cust.address && cust.address.toLowerCase().includes(raw)) ||
+            (o.status && o.status.toLowerCase().includes(raw))
+          );
+        });
         this.renderOrders(filtered);
       });
     }
@@ -475,9 +554,11 @@ const Admin = {
       searchProducts.addEventListener('input', (e) => {
         const query = e.target.value.toLowerCase().trim();
         const filtered = this.products.filter(p => 
-          p.name.toLowerCase().includes(query) ||
+          (p.id && p.id.toLowerCase().includes(query)) ||
+          (p.name && p.name.toLowerCase().includes(query)) ||
           (p.nameEn && p.nameEn.toLowerCase().includes(query)) ||
-          (p.category && p.category.toLowerCase().includes(query))
+          (p.category && p.category.toLowerCase().includes(query)) ||
+          (p.badge && p.badge.toLowerCase().includes(query))
         );
         this.renderProducts(filtered);
       });
@@ -490,11 +571,21 @@ const Admin = {
         window.print();
       });
     }
+
+    // Keyboard ESC listener
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        this.closeModal();
+      }
+    });
   }
 };
 
 window.Admin = Admin;
 
-document.addEventListener('DOMContentLoaded', () => {
+// Auto initialize safely on DOM ready or immediately if already loaded
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => Admin.init());
+} else {
   Admin.init();
-});
+}

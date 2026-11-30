@@ -841,6 +841,54 @@
   border-left: 4px solid #38bdf8;
 }
 
+/* ==========================================================================
+   PRINT STYLES FOR INVOICE & CASH MEMO
+   ========================================================================== */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #orderSuccessModal,
+  #orderSuccessModal * {
+    visibility: visible;
+  }
+  #orderSuccessModal {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 10px !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+  #orderSuccessModal button,
+  .success-icon-box,
+  .drawer-backdrop,
+  .modal-backdrop,
+  .header,
+  .top-bar,
+  .hero,
+  .features-strip,
+  .store-section,
+  .footer,
+  .toast-container {
+    display: none !important;
+  }
+  .invoice-preview-card {
+    background: #ffffff !important;
+    border: 1px solid #94a3b8 !important;
+  }
+}
+
 /* Responsive adjust */
 @media (max-width: 768px) {
   .quick-view-container {

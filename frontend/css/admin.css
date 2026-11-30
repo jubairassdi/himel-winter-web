@@ -431,3 +431,48 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   PRINT STYLES FOR ADMIN INVOICE
+   ========================================================================== */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #invoiceModal,
+  #invoiceModal * {
+    visibility: visible;
+  }
+  #invoiceModal {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 10px !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+  .modal-footer,
+  .btn-close-drawer,
+  .admin-header,
+  .admin-tabs-nav,
+  .stats-grid,
+  .tab-panel,
+  .modal-backdrop,
+  .toast-container {
+    display: none !important;
+  }
+  table th,
+  table td {
+    border-color: #cbd5e1 !important;
+  }
+}

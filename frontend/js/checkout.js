@@ -21,6 +21,17 @@ const Checkout = {
       return;
     }
 
+    // Sync delivery area with the selected district in the form
+    const districtSelect = document.getElementById('custDistrict');
+    if (districtSelect && window.Cart) {
+      if (window.Cart.deliveryArea === 'outside' && /ঢাকা|dhaka/i.test(districtSelect.value)) {
+        districtSelect.value = 'অন্যান্য জেলা (Other District)';
+      } else {
+        const isDhaka = /ঢাকা|dhaka/i.test(districtSelect.value);
+        window.Cart.setDeliveryArea(isDhaka ? 'dhaka' : 'outside');
+      }
+    }
+
     this.updateCheckoutSummary();
     const modal = document.getElementById('checkoutModal');
     const backdrop = document.getElementById('checkoutBackdrop');
@@ -43,12 +54,28 @@ const Checkout = {
     const totalEl = document.getElementById('checkoutModalTotal');
 
     if (summaryContainer) {
-      summaryContainer.innerHTML = summary.items.map(i => `
-        <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:0.88rem;">
-          <span>${i.name} (${i.size}, ${i.color}) × <strong>${i.quantity}</strong></span>
+      const itemsHtml = summary.items.map(i => `
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.88rem;">
+          <span>${window.escapeHtml(i.name)} (${window.escapeHtml(i.size)}, ${window.escapeHtml(i.color)}) × <strong>${i.quantity}</strong></span>
           <strong>৳${(i.price * i.quantity).toLocaleString('bn-BD')}</strong>
         </div>
       `).join('');
+
+      const discountHtml = summary.discount > 0 ? `
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:0.85rem; color:#059669; font-weight:600;">
+          <span>ডিসকাউন্ট (${window.escapeHtml(summary.coupon)}):</span>
+          <span>-৳${summary.discount.toLocaleString('bn-BD')}</span>
+        </div>
+      ` : '';
+
+      const deliveryHtml = `
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:0.85rem; color:#64748b;">
+          <span>ডেলিভারি চার্জ (${summary.deliveryArea === 'outside' ? 'ঢাকার বাইরে' : 'ঢাকা সিটি'}):</span>
+          <span>৳${summary.deliveryFee.toLocaleString('bn-BD')}</span>
+        </div>
+      `;
+
+      summaryContainer.innerHTML = itemsHtml + '<div style="border-top:1px dashed #cbd5e1; margin-top:8px; padding-top:8px;">' + discountHtml + deliveryHtml + '</div>';
     }
 
     if (totalEl) {
@@ -65,6 +92,18 @@ const Checkout = {
     const backdrop = document.getElementById('checkoutBackdrop');
     if (backdrop) {
       backdrop.addEventListener('click', () => this.closeModal());
+    }
+
+    // Sync delivery area whenever user switches district dropdown
+    const districtSelect = document.getElementById('custDistrict');
+    if (districtSelect) {
+      districtSelect.addEventListener('change', (e) => {
+        const isDhaka = /ঢাকা|dhaka/i.test(e.target.value);
+        if (window.Cart) {
+          window.Cart.setDeliveryArea(isDhaka ? 'dhaka' : 'outside');
+        }
+        this.updateCheckoutSummary();
+      });
     }
 
     // Payment option selection
@@ -100,6 +139,21 @@ const Checkout = {
     if (successBackdrop) {
       successBackdrop.addEventListener('click', () => this.closeSuccessModal());
     }
+
+    // Keyboard ESC listener
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const successModal = document.getElementById('orderSuccessModal');
+        if (successModal && successModal.classList.contains('active')) {
+          this.closeSuccessModal();
+          return;
+        }
+        const checkoutModal = document.getElementById('checkoutModal');
+        if (checkoutModal && checkoutModal.classList.contains('active')) {
+          this.closeModal();
+        }
+      }
+    });
   },
 
   async handleOrderSubmit() {
@@ -113,7 +167,7 @@ const Checkout = {
     const submitBtn = document.getElementById('btnSubmitOrder');
 
     const name = nameInput ? nameInput.value.trim() : '';
-    const phone = phoneInput ? phoneInput.value.trim() : '';
+    const rawPhone = phoneInput ? phoneInput.value.trim() : '';
     const address = addressInput ? addressInput.value.trim() : '';
     const district = districtInput ? districtInput.value.trim() : 'ঢাকা (Dhaka)';
     const notes = notesInput ? notesInput.value.trim() : '';
@@ -125,7 +179,10 @@ const Checkout = {
       return;
     }
 
-    if (!phone || !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone.replace(/[\s-]/g, ''))) {
+    // Normalize Bengali numerals to standard numbers for Bangladeshi users
+    const cleanedDigits = window.normalizeBanglaDigits ? window.normalizeBanglaDigits(rawPhone).replace(/[\s-]/g, '') : rawPhone.replace(/[\s-]/g, '');
+    const normalizedPhone = cleanedDigits.replace(/^(?:\+?88|0088)?/, '');
+    if (!normalizedPhone || !/^01[3-9]\d{8}$/.test(normalizedPhone)) {
       if (window.showToast) window.showToast('সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01712345678)', 'error');
       phoneInput.focus();
       return;
@@ -146,7 +203,7 @@ const Checkout = {
     const orderPayload = {
       customer: {
         name,
-        phone,
+        phone: normalizedPhone,
         address,
         district,
         notes
@@ -213,38 +270,46 @@ const Checkout = {
     }
 
     if (invoiceBox) {
+      const cust = order.customer || {};
+      const cleanCustName = window.escapeHtml(cust.name || 'সম্মানিত গ্রাহক');
+      const cleanCustPhone = window.escapeHtml(cust.phone || '');
+      const cleanCustAddr = window.escapeHtml(cust.address || '');
+      const cleanCustDistrict = window.escapeHtml(cust.district || '');
+      const cleanPayment = window.escapeHtml(order.paymentMethod || 'Cash on Delivery');
+      const cleanCoupon = window.escapeHtml(order.couponCode || '');
+
       invoiceBox.innerHTML = `
-        <div class="invoice-header">গ্রাহকের বিবরণ: ${order.customer.name} | ${order.customer.phone}</div>
+        <div class="invoice-header">গ্রাহকের বিবরণ: ${cleanCustName} | ${cleanCustPhone}</div>
         <div style="font-size:0.85rem; color:#475569; margin-bottom:12px;">
-          ডেলিভারি ঠিকানা: ${order.customer.address}, ${order.customer.district}
+          ডেলিভারি ঠিকানা: ${cleanCustAddr}, ${cleanCustDistrict}
         </div>
         <div style="font-size:0.85rem; color:#475569; margin-bottom:12px;">
-          পেমেন্ট মাধ্যম: <strong>${order.paymentMethod}</strong> | তারিখ: ${new Date(order.createdAt).toLocaleDateString('bn-BD')}
+          পেমেন্ট মাধ্যম: <strong>${cleanPayment}</strong> | তারিখ: ${order.createdAt ? new Date(order.createdAt).toLocaleDateString('bn-BD') : ''}
         </div>
         <div style="border-top:1px solid #e2e8f0; padding-top:8px; margin-top:8px;">
-          ${order.items.map(it => `
+          ${(order.items || []).map(it => `
             <div class="invoice-row">
-              <span>${it.name} (${it.size}) × ${it.quantity}</span>
-              <span>৳${it.itemTotal.toLocaleString('bn-BD')}</span>
+              <span>${window.escapeHtml(it.name)} (${window.escapeHtml(it.size)}) × ${it.quantity}</span>
+              <span>৳${(it.itemTotal || 0).toLocaleString('bn-BD')}</span>
             </div>
           `).join('')}
           <div class="invoice-row">
             <span>সাবটোটাল</span>
-            <span>৳${order.subtotal.toLocaleString('bn-BD')}</span>
+            <span>৳${(order.subtotal || 0).toLocaleString('bn-BD')}</span>
           </div>
-          ${order.discount > 0 ? `
+          ${(order.discount || 0) > 0 ? `
             <div class="invoice-row" style="color:#059669; font-weight:600;">
-              <span>ডিসকাউন্ট (${order.couponCode})</span>
-              <span>-৳${order.discount.toLocaleString('bn-BD')}</span>
+              <span>ডিসকাউন্ট (${cleanCoupon})</span>
+              <span>-৳${(order.discount || 0).toLocaleString('bn-BD')}</span>
             </div>
           ` : ''}
           <div class="invoice-row">
             <span>ডেলিভারি চার্জ</span>
-            <span>৳${order.deliveryFee.toLocaleString('bn-BD')}</span>
+            <span>৳${(order.deliveryFee || 0).toLocaleString('bn-BD')}</span>
           </div>
           <div class="invoice-row strong">
             <span>সর্বমোট পরিশোধযোগ্য (Total)</span>
-            <span style="font-size:1.15rem; color:#0f172a;">৳${order.total.toLocaleString('bn-BD')}</span>
+            <span style="font-size:1.15rem; color:#0f172a;">৳${(order.total || 0).toLocaleString('bn-BD')}</span>
           </div>
         </div>
       `;

@@ -18,7 +18,12 @@ app.use(morgan('dev'));
 
 // Static frontend delivery
 const frontendPath = path.join(__dirname, '..', 'frontend');
+const rootPath = path.join(__dirname, '..');
 app.use(express.static(frontendPath));
+app.use('/frontend', express.static(frontendPath));
+app.use('/assets', express.static(path.join(frontendPath, 'assets')));
+app.use('/assets', express.static(path.join(rootPath, 'assets')));
+app.use('/images', express.static(path.join(frontendPath, 'assets', 'images')));
 
 // API Routes
 app.use('/api/products', productsRouter);
@@ -48,9 +53,16 @@ app.use('/api', (req, res) => {
   });
 });
 
-// Fallback for SPA/Frontend pages
+// Fallback for SPA/Frontend pages (only for HTML page navigations; returns 404 for missing static assets)
 app.use((req, res, next) => {
   if (req.method === 'GET' && !req.path.startsWith('/api')) {
+    const ext = path.extname(req.path).toLowerCase();
+    if (ext && ext !== '.html' && ext !== '.htm') {
+      return res.status(404).json({
+        success: false,
+        message: 'স্ট্যাটিক ফাইলটি খুঁজে পাওয়া যায়নি (Static asset not found)'
+      });
+    }
     return res.sendFile(path.join(frontendPath, 'index.html'));
   }
   next();
@@ -58,10 +70,13 @@ app.use((req, res, next) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error('Unhandled server error:', err);
-  res.status(500).json({
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) {
+    console.error('Unhandled server error:', err);
+  }
+  res.status(status).json({
     success: false,
-    message: 'সার্ভারে অভ্যন্তরীণ ত্রুটি ঘটেছে।',
+    message: status === 400 ? 'অনুরোধের ডেটা ফরম্যাট সঠিক নয় (Invalid JSON payload)।' : 'সার্ভারে অভ্যন্তরীণ ত্রুটি ঘটেছে।',
     error: process.env.NODE_ENV === 'production' ? null : err.message
   });
 });

@@ -22,7 +22,7 @@ after(async () => {
 });
 
 describe('Frontend Delivery and Static Assets', () => {
-  test('GET / serves index.html with storefront elements', async () => {
+  test('GET / serves index.html with storefront elements and relative hero image path', async () => {
     const res = await fetch(`${baseUrl}/`);
     assert.strictEqual(res.status, 200);
     const text = await res.text();
@@ -31,6 +31,8 @@ describe('Frontend Delivery and Static Assets', () => {
     assert.ok(text.includes('id="cartDrawer"'));
     assert.ok(text.includes('id="checkoutModal"'));
     assert.ok(text.includes('id="quickViewModal"'));
+    assert.ok(text.includes('src="assets/images/himalayan-jacket.jpg"'), 'Hero image must use relative path without leading slash');
+    assert.ok(!text.includes('src="/assets/images/himalayan-jacket.jpg"'), 'Hero image must not have leading slash which breaks file:/// protocol');
   });
 
   test('GET /admin.html serves admin dashboard', async () => {
@@ -75,10 +77,272 @@ describe('Frontend Delivery and Static Assets', () => {
     assert.ok(text.includes('handleOrderSubmit'));
   });
 
+  test('GET /js/api.js serves shared utils including escapeHtml, showToast and normalizeBanglaDigits', async () => {
+    const res = await fetch(`${baseUrl}/js/api.js`);
+    assert.strictEqual(res.status, 200);
+    const text = await res.text();
+    assert.ok(text.includes('escapeHtml'));
+    assert.ok(text.includes('showToast'));
+    assert.ok(text.includes('normalizeBanglaDigits'));
+  });
+
+  test('GET /css/cart.css and /css/admin.css serve @media print rules for invoice printing', async () => {
+    const resCart = await fetch(`${baseUrl}/css/cart.css`);
+    const cartText = await resCart.text();
+    assert.ok(cartText.includes('@media print'));
+
+    const resAdmin = await fetch(`${baseUrl}/css/admin.css`);
+    const adminText = await resAdmin.text();
+    assert.ok(adminText.includes('@media print'));
+  });
+
   test('GET /assets/images/placeholder.svg serves SVG placeholder', async () => {
     const res = await fetch(`${baseUrl}/assets/images/placeholder.svg`);
     assert.strictEqual(res.status, 200);
     const text = await res.text();
     assert.ok(text.includes('<svg'));
+  });
+
+  test('GET /assets/images/himalayan-jacket.jpg, /frontend/assets/images/... and /images/... serve user product image with image/jpeg', async () => {
+    // Direct assets mount
+    const res1 = await fetch(`${baseUrl}/assets/images/himalayan-jacket.jpg`);
+    assert.strictEqual(res1.status, 200);
+    assert.ok(res1.headers.get('content-type').includes('image/jpeg'));
+    const buf1 = Buffer.from(await res1.arrayBuffer());
+    assert.ok(buf1.length > 30000, 'Image buffer must be ~33KB, not HTML');
+
+    // /frontend mount (crucial bug fix: must not return HTML)
+    const res2 = await fetch(`${baseUrl}/frontend/assets/images/himalayan-jacket.jpg`);
+    assert.strictEqual(res2.status, 200);
+    assert.ok(res2.headers.get('content-type').includes('image/jpeg'), 'Must be image/jpeg, NOT text/html');
+    const buf2 = Buffer.from(await res2.arrayBuffer());
+    assert.strictEqual(buf2.length, buf1.length);
+
+    // /images direct mount
+    const res3 = await fetch(`${baseUrl}/images/himalayan-jacket.jpg`);
+    assert.strictEqual(res3.status, 200);
+    assert.ok(res3.headers.get('content-type').includes('image/jpeg'));
+  });
+
+  test('Missing static assets return 404 and do NOT return index.html 200', async () => {
+    const resJpg = await fetch(`${baseUrl}/assets/images/non-existent-image-12345.jpg`);
+    assert.strictEqual(resJpg.status, 404);
+    assert.ok(!resJpg.headers.get('content-type').includes('text/html'));
+
+    const resCss = await fetch(`${baseUrl}/css/non-existent-styles.css`);
+    assert.strictEqual(resCss.status, 404);
+  });
+
+  test('GET /api/products/prod-1 returns normalized relative image path', async () => {
+    const res = await fetch(`${baseUrl}/api/products/prod-1`);
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.data.image, 'assets/images/himalayan-jacket.jpg');
+  });
+
+  test('All local asset paths in index.html resolve to existing files on disk relative to frontend directory', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const htmlPath = path.join(__dirname, '..', 'frontend', 'index.html');
+    const html = fs.readFileSync(htmlPath, 'utf8');
+    const frontendDir = path.join(__dirname, '..', 'frontend');
+
+    const regex = /(?:src|href)=["']([^"'#?]+)["']/g;
+    let match;
+    const localRefs = [];
+    while ((match = regex.exec(html)) !== null) {
+      const url = match[1];
+      if (!url.startsWith('http') && !url.startsWith('//') && !url.startsWith('data:')) {
+        localRefs.push(url);
+      }
+    }
+
+    assert.ok(localRefs.length > 0, 'Should find local references');
+    for (const ref of localRefs) {
+      assert.ok(!ref.startsWith('/'), `Local reference "${ref}" must NOT start with a leading slash to ensure file:/// protocol compatibility`);
+      const fullPath = path.resolve(frontendDir, ref);
+      assert.ok(fs.existsSync(fullPath), `Referenced file "${ref}" must exist at ${fullPath}`);
+    }
+  });
+
+  test('Shared utils: escapeHtml, normalizeBanglaDigits and getEffectivePrice work correctly', async () => {
+    const res = await fetch(`${baseUrl}/js/api.js`);
+    const code = await res.text();
+    const sandbox = { window: {} };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox);
+
+    // Test escapeHtml
+    assert.strictEqual(sandbox.window.escapeHtml('<script>alert("xss")</script>'), '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+    assert.strictEqual(sandbox.window.escapeHtml("Women's Jacket"), "Women&#39;s Jacket");
+    assert.strictEqual(sandbox.window.escapeHtml(null), "");
+    assert.strictEqual(sandbox.window.escapeHtml(0), "0");
+
+    // Test normalizeBanglaDigits
+    assert.strictEqual(sandbox.window.normalizeBanglaDigits('০১৭১২৩৪৫৬৭৮'), '01712345678');
+    assert.strictEqual(sandbox.window.normalizeBanglaDigits('২৫০০'), '2500');
+    assert.strictEqual(sandbox.window.normalizeBanglaDigits(0), '0');
+
+    // Test getEffectivePrice
+    assert.strictEqual(sandbox.window.getEffectivePrice({ price: 2000, salePrice: 1500 }), 1500);
+    assert.strictEqual(sandbox.window.getEffectivePrice({ price: 2000, salePrice: 2000 }), 2000);
+    assert.strictEqual(sandbox.window.getEffectivePrice({ price: 2000, salePrice: 2500 }), 2000);
+    assert.strictEqual(sandbox.window.getEffectivePrice({ price: 2000, salePrice: 0 }), 0);
+    assert.strictEqual(sandbox.window.getEffectivePrice({ price: 0 }), 0);
+    assert.strictEqual(sandbox.window.getEffectivePrice(null), 0);
+
+    // Test resolveImagePath
+    assert.strictEqual(sandbox.window.resolveImagePath('/assets/images/himalayan-jacket.jpg'), 'assets/images/himalayan-jacket.jpg');
+    assert.strictEqual(sandbox.window.resolveImagePath('assets/images/himalayan-jacket.jpg'), 'assets/images/himalayan-jacket.jpg');
+    assert.strictEqual(sandbox.window.resolveImagePath('/images/himalayan-jacket.jpg'), 'images/himalayan-jacket.jpg');
+    assert.strictEqual(sandbox.window.resolveImagePath('https://images.unsplash.com/photo-1'), 'https://images.unsplash.com/photo-1');
+    assert.strictEqual(sandbox.window.resolveImagePath('data:image/jpeg;base64,1234'), 'data:image/jpeg;base64,1234');
+    assert.strictEqual(sandbox.window.resolveImagePath(''), 'assets/images/placeholder.svg');
+    assert.strictEqual(sandbox.window.resolveImagePath(null), 'assets/images/placeholder.svg');
+
+    // Test HIMALAYAN_JACKET_DATA_URL and fallbackProducts
+    assert.ok(typeof sandbox.window.HIMALAYAN_JACKET_DATA_URL === 'string');
+    assert.ok(sandbox.window.HIMALAYAN_JACKET_DATA_URL.startsWith('data:image/jpeg;base64,'));
+    assert.ok(sandbox.window.HIMALAYAN_JACKET_DATA_URL.length > 30000);
+    assert.ok(Array.isArray(sandbox.window.fallbackProducts));
+    assert.strictEqual(sandbox.window.fallbackProducts.length, 12);
+  });
+
+  test('Cart.updateQuantity accepts Bengali numerals without producing NaN', async () => {
+    const apiRes = await fetch(`${baseUrl}/js/api.js`);
+    const apiCode = await apiRes.text();
+    const cartRes = await fetch(`${baseUrl}/js/cart.js`);
+    const cartCode = await cartRes.text();
+
+    const localStorageMock = {
+      data: {},
+      getItem(k) { return this.data[k] || null; },
+      setItem(k, v) { this.data[k] = String(v); }
+    };
+
+    const sandbox = {
+      window: {
+        addEventListener: () => {},
+        dispatchEvent: () => {}
+      },
+      CustomEvent: function(type, detail) { this.type = type; this.detail = detail; },
+      localStorage: localStorageMock,
+      document: {
+        getElementById: () => null,
+        querySelectorAll: () => [],
+        body: { style: {} }
+      }
+    };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    sandbox.window.window = sandbox.window;
+    vm.runInContext(apiCode, sandbox);
+    vm.runInContext(cartCode, sandbox);
+
+    // Add product to cart
+    sandbox.window.Cart.addItem({ id: 'prod-1', name: 'Jacket', price: 1000, stock: 10 }, 1);
+    assert.strictEqual(sandbox.window.Cart.getSummary().items[0].quantity, 1);
+
+    // Update with Bengali numeral '২'
+    sandbox.window.Cart.updateQuantity(sandbox.window.Cart.items[0].key, '২');
+    const summary = sandbox.window.Cart.getSummary();
+    assert.strictEqual(summary.items[0].quantity, 2);
+    assert.strictEqual(summary.subtotal, 2000);
+    assert.strictEqual(isNaN(summary.subtotal), false);
+  });
+
+  test('Api.getProducts properly appends minPrice=0 without dropping falsy 0', async () => {
+    const apiRes = await fetch(`${baseUrl}/js/api.js`);
+    const apiCode = await apiRes.text();
+
+    let capturedUrl = '';
+    const sandbox = {
+      window: {},
+      fetch: async (url) => {
+        capturedUrl = url;
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      },
+      URLSearchParams
+    };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    vm.runInContext(apiCode, sandbox);
+
+    await sandbox.window.Api.getProducts({ minPrice: 0, maxPrice: 1500 });
+    assert.ok(capturedUrl.includes('minPrice=0'));
+    assert.ok(capturedUrl.includes('maxPrice=1500'));
+  });
+
+  test('Routing fallbacks: unknown SPA route serves index.html, unknown API route returns 404 JSON', async () => {
+    const spaRes = await fetch(`${baseUrl}/clothing/winter-jackets`);
+    assert.strictEqual(spaRes.status, 200);
+    const spaText = await spaRes.text();
+    assert.ok(spaText.includes('HIMEL'));
+
+    const apiRes = await fetch(`${baseUrl}/api/non-existent-endpoint`);
+    assert.strictEqual(apiRes.status, 404);
+    const apiJson = await apiRes.json();
+    assert.strictEqual(apiJson.success, false);
+    assert.ok(apiJson.message.includes('API রুটটি'));
+  });
+
+  test('All 12 product images exist locally on disk, are > 30KB, and serve with image/jpeg', async () => {
+    const fs = require('fs');
+    const path = require('path');
+
+    for (let i = 1; i <= 12; i++) {
+      const prodPath = path.join(__dirname, '..', 'assets', 'images', 'products', `prod-${i}.jpg`);
+      const frontendProdPath = path.join(__dirname, '..', 'frontend', 'assets', 'images', 'products', `prod-${i}.jpg`);
+
+      assert.ok(fs.existsSync(prodPath), `Product image ${prodPath} must exist on disk`);
+      assert.ok(fs.existsSync(frontendProdPath), `Product image ${frontendProdPath} must exist on disk`);
+
+      const size = fs.statSync(prodPath).size;
+      assert.ok(size > 30000, `Image for prod-${i} must be > 30KB (actual: ${size})`);
+
+      const res = await fetch(`${baseUrl}/assets/images/products/prod-${i}.jpg`);
+      assert.strictEqual(res.status, 200);
+      assert.ok(res.headers.get('content-type').includes('image/jpeg'));
+    }
+  });
+
+  test('Frontend image safety validation and fallback products strictly disallow female models and human faces', async () => {
+    const apiRes = await fetch(`${baseUrl}/js/api.js`);
+    const apiCode = await apiRes.text();
+    const sandbox = { window: {} };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    vm.runInContext(apiCode, sandbox);
+
+    // validateImageSafety exists
+    assert.strictEqual(typeof sandbox.window.validateImageSafety, 'function');
+
+    // Test rejection of female model keywords and face keywords
+    assert.strictEqual(sandbox.window.validateImageSafety('https://example.com/woman-jacket.jpg').valid, false);
+    assert.strictEqual(sandbox.window.validateImageSafety('https://example.com/female-model.png').valid, false);
+    assert.strictEqual(sandbox.window.validateImageSafety('https://example.com/GIRL_pose.jpg').valid, false);
+    assert.strictEqual(sandbox.window.validateImageSafety('https://example.com/face-portrait.jpg').valid, false);
+    assert.strictEqual(sandbox.window.validateImageSafety('https://example.com/model_face_headshot.jpg').valid, false);
+    assert.strictEqual(sandbox.window.validateImageSafety('assets/images/products/prod-1.jpg', { nameEn: 'Womens Puffer' }).valid, false);
+    assert.strictEqual(sandbox.window.validateImageSafety('assets/images/products/prod-1.jpg', { name: 'মহিলাদের হুডি' }).valid, false);
+    assert.strictEqual(sandbox.window.validateImageSafety('assets/images/products/prod-2.jpg').valid, true);
+
+    // Test fallbackProducts compliance
+    assert.ok(Array.isArray(sandbox.window.fallbackProducts));
+    assert.strictEqual(sandbox.window.fallbackProducts.length, 12);
+    for (const prod of sandbox.window.fallbackProducts) {
+      const check = sandbox.window.validateImageSafety(prod.image, prod);
+      assert.strictEqual(check.valid, true, `Fallback product ${prod.id} failed safety: ${check.error}`);
+    }
+  });
+
+  test('Admin dashboard form includes explicit image safety guidelines notice', async () => {
+    const res = await fetch(`${baseUrl}/admin.html`);
+    assert.strictEqual(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes('ছবির নীতিমালা'));
+    assert.ok(html.includes('মহিলা'));
   });
 });

@@ -5,231 +5,326 @@ const DATA_DIR = path.join(__dirname, 'data');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 
-// Ensure data directory exists
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-// Initial seed data for winter clothing
 const initialProducts = [
   {
-    id: "prod-1",
-    name: "হিমালয়ান আল্ট্রা-ওয়ার্ম পাফার জ্যাকেট",
-    nameEn: "Himalayan Ultra-Warm Puffer Jacket",
-    category: "jackets",
-    price: 3800,
-    salePrice: 2950,
-    description: "ঘন শীতে চরম উষ্ণতা প্রদানকারী প্রিমিয়াম ওয়াটারপ্রুফ পাফার জ্যাকেট। উচ্চমানের ডাউন ফিলিং, উইন্ডপ্রুফ জিপার এবং থার্মাল ইনার হুড সহ তৈরি। বাইকার ও ট্রাভেলারদের জন্য সেরা পছন্দ।",
-    image: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=800&q=80",
-    sizes: ["M", "L", "XL", "XXL"],
-    colors: ["Black", "Navy Blue", "Olive Green"],
-    stock: 25,
-    rating: 4.9,
-    reviewsCount: 38,
-    isFeatured: true,
-    badge: "Best Seller",
-    createdAt: new Date().toISOString()
+    "id": "prod-1",
+    "name": "হিমালয়ান আল্ট্রা-ওয়ার্ম পাফার জ্যাকেট",
+    "nameEn": "Himalayan Ultra-Warm Puffer Jacket",
+    "category": "jackets",
+    "price": 3800,
+    "salePrice": 2950,
+    "description": "ঘন শীতে চরম উষ্ণতা প্রদানকারী প্রিমিয়াম ওয়াটারপ্রুফ পাফার জ্যাকেট। উচ্চমানের ডাউন ফিলিং, উইন্ডপ্রুফ জিপার এবং থার্মাল ইনার হুড সহ তৈরি। বাইকার ও ট্রাভেলারদের জন্য সেরা পছন্দ।",
+    "image": "assets/images/himalayan-jacket.jpg",
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "colors": [
+      "Black",
+      "Navy Blue",
+      "Olive Green"
+    ],
+    "stock": 25,
+    "rating": 4.9,
+    "reviewsCount": 38,
+    "isFeatured": true,
+    "badge": "Best Seller",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-2",
-    name: "প্রিমিয়াম কটন ফ্লিস উইন্টার হুডি",
-    nameEn: "Heavyweight Cotton Fleece Hoodie",
-    category: "hoodies",
-    price: 1850,
-    salePrice: 1450,
-    description: "৩৫০+ জিএসএম পিওর কটন ফ্লিস দিয়ে তৈরি আরামদায়ক ও স্টাইলিশ উইন্টার হুডি। ডাবল লেয়ার হুড, ড্রস্ট্রিং এবং চওড়া ক্যাঙ্গারু পকেট। ধোয়ার পরও কালার ও ফ্যাব্রিক নষ্ট হবে না।",
-    image: "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80",
-    sizes: ["S", "M", "L", "XL"],
-    colors: ["Jet Black", "Heather Grey", "Maroon", "Forest Green"],
-    stock: 40,
-    rating: 4.8,
-    reviewsCount: 64,
-    isFeatured: true,
-    badge: "Trending",
-    createdAt: new Date().toISOString()
+    "id": "prod-2",
+    "name": "প্রিমিয়াম কটন ফ্লিস উইন্টার হুডি",
+    "nameEn": "Heavyweight Cotton Fleece Hoodie",
+    "category": "hoodies",
+    "price": 1850,
+    "salePrice": 1450,
+    "description": "৩৫০+ জিএসএম পিওর কটন ফ্লিস দিয়ে তৈরি আরামদায়ক ও স্টাইলিশ উইন্টার হুডি। ডাবল লেয়ার হুড, ড্রস্ট্রিং এবং চওড়া ক্যাঙ্গারু পকেট। ধোয়ার পরও কালার ও ফ্যাব্রিক নষ্ট হবে না।",
+    "image": "assets/images/products/prod-2.jpg",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Jet Black",
+      "Heather Grey",
+      "Maroon",
+      "Forest Green"
+    ],
+    "stock": 40,
+    "rating": 4.8,
+    "reviewsCount": 64,
+    "isFeatured": true,
+    "badge": "Trending",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-3",
-    name: "কাশ্মীরি স্টাইল পিওর উলের শাল",
-    nameEn: "Kashmiri Pattern Woolen Shawl / Chador",
-    category: "shawls",
-    price: 2400,
-    salePrice: 1890,
-    description: "ঐতিহ্যবাহী সূচিকর্ম ও প্রিমিয়াম সফট উলে তৈরি জেনুইন কাশ্মীরি স্টাইল শাল। অত্যন্ত মার্জিত এবং নারী-পুরুষ উভয়ের পরিধানযোগ্য। বিয়ে বা যে কোনো অনুষ্ঠানে আভিজাত্যের ছোঁয়া এনে দেয়।",
-    image: "https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=800&q=80",
-    sizes: ["Free Size"],
-    colors: ["Camel Brown", "Royal Blue", "Maroon", "Charcoal"],
-    stock: 18,
-    rating: 5.0,
-    reviewsCount: 29,
-    isFeatured: true,
-    badge: "Popular",
-    createdAt: new Date().toISOString()
+    "id": "prod-3",
+    "name": "কাশ্মীরি স্টাইল পিওর উলের শাল",
+    "nameEn": "Kashmiri Pattern Woolen Shawl / Chador",
+    "category": "shawls",
+    "price": 2400,
+    "salePrice": 1890,
+    "description": "ঐতিহ্যবাহী সূচিকর্ম ও প্রিমিয়াম সফট উলে তৈরি জেনুইন কাশ্মীরি স্টাইল শাল। অত্যন্ত মার্জিত এবং সবার পরিধানযোগ্য আভিজাত্যপূর্ণ পোশাক। বিয়ে বা যে কোনো অনুষ্ঠানে বিশেষ ছোঁয়া এনে দেয়।",
+    "image": "assets/images/products/prod-3.jpg",
+    "sizes": [
+      "Free Size"
+    ],
+    "colors": [
+      "Camel Brown",
+      "Royal Blue",
+      "Maroon",
+      "Charcoal"
+    ],
+    "stock": 18,
+    "rating": 5,
+    "reviewsCount": 29,
+    "isFeatured": true,
+    "badge": "Popular",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-4",
-    name: "মেরিনো উল টার্টলনেক সোয়েটার",
-    nameEn: "Merino Wool Turtleneck Sweater",
-    category: "sweaters",
-    price: 2200,
-    salePrice: 1750,
-    description: "সফট ও লাইটওয়েট মেরিনো ব্লেন্ড উলের আরামদায়ক টার্টলনেক সোয়েটার। ব্লেজার বা জ্যাকেটের নিচে পরার জন্য অত্যন্ত উপযোগী। সারাদিন পরে থাকলেও বিন্দুমাত্র অস্বস্তি লাগে না।",
-    image: "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=800&q=80",
-    sizes: ["M", "L", "XL"],
-    colors: ["Off White", "Black", "Burgundy"],
-    stock: 30,
-    rating: 4.7,
-    reviewsCount: 22,
-    isFeatured: true,
-    badge: "New",
-    createdAt: new Date().toISOString()
+    "id": "prod-4",
+    "name": "মেরিনো উল টার্টলনেক সোয়েটার",
+    "nameEn": "Merino Wool Turtleneck Sweater",
+    "category": "sweaters",
+    "price": 2200,
+    "salePrice": 1750,
+    "description": "সফট ও লাইটওয়েট মেরিনো ব্লেন্ড উলের আরামদায়ক টার্টলনেক সোয়েটার। ব্লেজার বা জ্যাকেটের নিচে পরার জন্য অত্যন্ত উপযোগী। সারাদিন পরে থাকলেও বিন্দুমাত্র অস্বস্তি লাগে না।",
+    "image": "assets/images/products/prod-4.jpg",
+    "sizes": [
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Off White",
+      "Black",
+      "Burgundy"
+    ],
+    "stock": 30,
+    "rating": 4.7,
+    "reviewsCount": 22,
+    "isFeatured": true,
+    "badge": "New",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-5",
-    name: "ক্লাসিক উইন্টার উলেন ওভারকোট",
-    nameEn: "Classic Tailored Winter Wool Overcoat",
-    category: "jackets",
-    price: 5200,
-    salePrice: 4200,
-    description: "লং ফরমাল ও ক্যাজুয়াল স্টাইলের ভারী উলের ট্রেঞ্চ ওভারকোট। শীতে স্মার্ট ও এক্সিকিউটিভ লুক নিশ্চিত করে। ডিপ সাইড পকেট ও ভেতর পকেট সহ আরামদায়ক সাটিন লাইনিং।",
-    image: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&q=80",
-    sizes: ["M", "L", "XL", "XXL"],
-    colors: ["Charcoal Grey", "Camel", "Midnight Navy"],
-    stock: 15,
-    rating: 4.9,
-    reviewsCount: 17,
-    isFeatured: false,
-    badge: "Premium",
-    createdAt: new Date().toISOString()
+    "id": "prod-5",
+    "name": "ক্লাসিক উইন্টার উলেন ওভারকোট",
+    "nameEn": "Classic Tailored Winter Wool Overcoat",
+    "category": "jackets",
+    "price": 5200,
+    "salePrice": 4200,
+    "description": "লং ফরমাল ও ক্যাজুয়াল স্টাইলের ভারী উলের ট্রেঞ্চ ওভারকোট। শীতে স্মার্ট ও এক্সিকিউটিভ লুক নিশ্চিত করে। ডিপ সাইড পকেট ও ভেতর পকেট সহ আরামদায়ক সাটিন লাইনিং।",
+    "image": "assets/images/products/prod-5.jpg",
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "colors": [
+      "Charcoal Grey",
+      "Camel",
+      "Midnight Navy"
+    ],
+    "stock": 15,
+    "rating": 4.9,
+    "reviewsCount": 17,
+    "isFeatured": false,
+    "badge": "Premium",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-6",
-    name: "থার্মাল বেসলেয়ার সেট (টপ + বটম)",
-    nameEn: "Thermal Underwear Base Layer Set",
-    category: "thermal",
-    price: 1450,
-    salePrice: 1100,
-    description: "শরীরকে সবসময় স্বাভাবিক তাপমাত্রায় রাখার জন্য থার্মাল ইনার সেট। সফট মাইক্রোফ্লিস লাইনিং ও ব্রিদেবল স্ট্রেচ ফ্যাব্রিক। যে কোনো পোশাকের নিচে একদম স্লিম ফিট হয়ে থাকে।",
-    image: "https://images.unsplash.com/photo-1516762689617-e1cffcef479d?auto=format&fit=crop&w=800&q=80",
-    sizes: ["M", "L", "XL", "XXL"],
-    colors: ["Dark Grey", "Black"],
-    stock: 50,
-    rating: 4.8,
-    reviewsCount: 51,
-    isFeatured: false,
-    badge: "Must Have",
-    createdAt: new Date().toISOString()
+    "id": "prod-6",
+    "name": "থার্মাল বেসলেয়ার সেট (টপ + বটম)",
+    "nameEn": "Thermal Underwear Base Layer Set",
+    "category": "thermal",
+    "price": 1450,
+    "salePrice": 1100,
+    "description": "শরীরকে সবসময় স্বাভাবিক তাপমাত্রায় রাখার জন্য থার্মাল ইনার সেট। সফট মাইক্রোফ্লিস লাইনিং ও ব্রিদেবল স্ট্রেচ ফ্যাব্রিক। যে কোনো পোশাকের নিচে একদম স্লিম ফিট হয়ে থাকে।",
+    "image": "assets/images/products/prod-6.jpg",
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "colors": [
+      "Dark Grey",
+      "Black"
+    ],
+    "stock": 50,
+    "rating": 4.8,
+    "reviewsCount": 51,
+    "isFeatured": false,
+    "badge": "Must Have",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-7",
-    name: "বম্বার জ্যাকেট উইথ ফ্লিস লাইনিং",
-    nameEn: "Fleece-Lined Winter Bomber Jacket",
-    category: "jackets",
-    price: 3100,
-    salePrice: 2450,
-    description: "আরামদায়ক রিবড কলার ও কাফ সহ উইন্ডপ্রুফ নাইলন শেল এবং নরম ফ্লিস লাইনিং বম্বার জ্যাকেট। বাইকিং এবং দৈনন্দিন ব্যবহারের জন্য অতুলনীয় স্টাইল ও সুরক্ষা।",
-    image: "https://images.unsplash.com/photo-1548883354-7622d03aca27?auto=format&fit=crop&w=800&q=80",
-    sizes: ["S", "M", "L", "XL"],
-    colors: ["Army Green", "Black", "Navy"],
-    stock: 22,
-    rating: 4.6,
-    reviewsCount: 19,
-    isFeatured: false,
-    badge: "",
-    createdAt: new Date().toISOString()
+    "id": "prod-7",
+    "name": "বম্বার জ্যাকেট উইথ ফ্লিস লাইনিং",
+    "nameEn": "Fleece-Lined Winter Bomber Jacket",
+    "category": "jackets",
+    "price": 3100,
+    "salePrice": 2450,
+    "description": "আরামদায়ক রিবড কলার ও কাফ সহ উইন্ডপ্রুফ নাইলন শেল এবং নরম ফ্লিস লাইনিং বম্বার জ্যাকেট। বাইকিং এবং দৈনন্দিন ব্যবহারের জন্য অতুলনীয় স্টাইল ও সুরক্ষা।",
+    "image": "assets/images/products/prod-7.jpg",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Army Green",
+      "Black",
+      "Navy"
+    ],
+    "stock": 22,
+    "rating": 4.6,
+    "reviewsCount": 19,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-8",
-    name: "নর্ডিক প্যাটার্ন নিটেড কার্ডিগান",
-    nameEn: "Nordic Pattern Cable Knit Cardigan",
-    category: "sweaters",
-    price: 2600,
-    salePrice: 2100,
-    description: "হ্যান্ড-নিট ফিলিং ও প্রিমিয়াম উলের ক্যাবল নিট বোতামযুক্ত কার্ডিগান। ঠান্ডা হাওয়ায় অত্যন্ত আরামদায়ক এবং যেকোনো শার্টের সাথে দারুণ কম্বিনেশন তৈরি করে।",
-    image: "https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&w=800&q=80",
-    sizes: ["M", "L", "XL"],
-    colors: ["Beige", "Navy Blue", "Rust Brown"],
-    stock: 20,
-    rating: 4.7,
-    reviewsCount: 15,
-    isFeatured: false,
-    badge: "",
-    createdAt: new Date().toISOString()
+    "id": "prod-8",
+    "name": "নর্ডিক প্যাটার্ন নিটেড কার্ডিগান",
+    "nameEn": "Nordic Pattern Cable Knit Cardigan",
+    "category": "sweaters",
+    "price": 2600,
+    "salePrice": 2100,
+    "description": "হ্যান্ড-নিট ফিলিং ও প্রিমিয়াম উলের ক্যাবল নিট বোতামযুক্ত কার্ডিগান। ঠান্ডা হাওয়ায় অত্যন্ত আরামদায়ক এবং যেকোনো শার্টের সাথে দারুণ কম্বিনেশন তৈরি করে।",
+    "image": "assets/images/products/prod-8.jpg",
+    "sizes": [
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Beige",
+      "Navy Blue",
+      "Rust Brown"
+    ],
+    "stock": 20,
+    "rating": 4.7,
+    "reviewsCount": 15,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-9",
-    name: "উইন্টার কম্বো প্যাক: বিনি টুপি + মাফলার + টাচস্ক্রিন গ্লাভস",
-    nameEn: "Winter 3-in-1 Beanie, Muffler & Gloves Set",
-    category: "thermal",
-    price: 950,
-    salePrice: 699,
-    description: "একসাথে তিনটি শীতের অত্যাবশ্যকীয় এক্সেসরিজ: মোটা উলের বিনি ক্যাপ, সফট মাফলার ও মোবাইল চালানোর উপযোগী টাচস্ক্রিন গ্লাভস। শীতে কুয়াশা ও ঠান্ডার বিরুদ্ধে সম্পূর্ণ প্রোটেকশন।",
-    image: "https://images.unsplash.com/photo-1514866726862-0f081731e63f?auto=format&fit=crop&w=800&q=80",
-    sizes: ["Free Size"],
-    colors: ["Black", "Grey", "Navy", "Coffee"],
-    stock: 60,
-    rating: 4.9,
-    reviewsCount: 88,
-    isFeatured: true,
-    badge: "Hot Combo",
-    createdAt: new Date().toISOString()
+    "id": "prod-9",
+    "name": "উইন্টার কম্বো প্যাক: বিনি টুপি + মাফলার + টাচস্ক্রিন গ্লাভস",
+    "nameEn": "Winter 3-in-1 Beanie, Muffler & Gloves Set",
+    "category": "thermal",
+    "price": 950,
+    "salePrice": 699,
+    "description": "একসাথে তিনটি শীতের অত্যাবশ্যকীয় এক্সেসরিজ: মোটা উলের বিনি ক্যাপ, সফট মাফলার ও মোবাইল চালানোর উপযোগী টাচস্ক্রিন গ্লাভস। শীতে কুয়াশা ও ঠান্ডার বিরুদ্ধে সম্পূর্ণ প্রোটেকশন।",
+    "image": "assets/images/products/prod-9.jpg",
+    "sizes": [
+      "Free Size"
+    ],
+    "colors": [
+      "Black",
+      "Grey",
+      "Navy",
+      "Coffee"
+    ],
+    "stock": 60,
+    "rating": 4.9,
+    "reviewsCount": 88,
+    "isFeatured": true,
+    "badge": "Hot Combo",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-10",
-    name: "ওভারসাইজড ড্রপ-শোল্ডার জিপ হুডি",
-    nameEn: "Oversized Drop-Shoulder Zip Hoodie",
-    category: "hoodies",
-    price: 2100,
-    salePrice: 1650,
-    description: "ট্রেন্ডি কোরিয়ান ড্রপ শোল্ডার কাট, ফুল মেটাল জিপার ও হেভিওয়েট ফ্লিস ফ্যাব্রিক। জিম, ক্যাজুয়াল আউটিং কিংবা আড্ডার জন্য বর্তমানে তরুণদের এক নম্বর চয়েজ।",
-    image: "https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80",
-    sizes: ["M", "L", "XL"],
-    colors: ["Charcoal", "Sage Green", "Coffee Brown"],
-    stock: 28,
-    rating: 4.8,
-    reviewsCount: 34,
-    isFeatured: false,
-    badge: "",
-    createdAt: new Date().toISOString()
+    "id": "prod-10",
+    "name": "ওভারসাইজড ড্রপ-শোল্ডার জিপ হুডি",
+    "nameEn": "Oversized Drop-Shoulder Zip Hoodie",
+    "category": "hoodies",
+    "price": 2100,
+    "salePrice": 1650,
+    "description": "ট্রেন্ডি ড্রপ শোল্ডার কাট, ফুল মেটাল জিপার ও হেভিওয়েট ফ্লিস ফ্যাব্রিক। জিম, ক্যাজুয়াল আউটিং কিংবা আড্ডার জন্য বর্তমানে তরুণদের এক নম্বর চয়েজ।",
+    "image": "assets/images/products/prod-10.jpg",
+    "sizes": [
+      "M",
+      "L",
+      "XL"
+    ],
+    "colors": [
+      "Charcoal",
+      "White",
+      "Coffee Brown"
+    ],
+    "stock": 28,
+    "rating": 4.8,
+    "reviewsCount": 34,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-11",
-    name: "প্রিমিয়াম পশমিনা উল মাফলার",
-    nameEn: "Luxury Pashmina Blend Muffler",
-    category: "shawls",
-    price: 1200,
-    salePrice: 850,
-    description: "সুপার সফট ও মসৃণ টেক্সচারের আধুনিক প্রিন্ট মাফলার। স্যুট, ব্লেজার, জ্যাকেট বা কুর্তির সাথে সমানভাবে মানানসই। অত্যন্ত হালকা ও উষ্ণ।",
-    image: "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=800&q=80",
-    sizes: ["Free Size"],
-    colors: ["Plaid Red", "Classic Houndstooth", "Solid Grey"],
-    stock: 35,
-    rating: 4.8,
-    reviewsCount: 42,
-    isFeatured: false,
-    badge: "",
-    createdAt: new Date().toISOString()
+    "id": "prod-11",
+    "name": "প্রিমিয়াম পশমিনা উল মাফলার",
+    "nameEn": "Luxury Pashmina Blend Muffler",
+    "category": "shawls",
+    "price": 1200,
+    "salePrice": 850,
+    "description": "সুপার সফট ও মসৃণ টেক্সচারের আধুনিক প্রিন্ট মাফলার। স্যুট, ব্লেজার কিংবা যেকোনো জ্যাকেটের সাথে চমৎকার মানানসই। অত্যন্ত হালকা ও উষ্ণ।",
+    "image": "assets/images/products/prod-11.jpg",
+    "sizes": [
+      "Free Size"
+    ],
+    "colors": [
+      "Solid Olive",
+      "Classic Grey",
+      "Solid Grey"
+    ],
+    "stock": 35,
+    "rating": 4.8,
+    "reviewsCount": 42,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   },
   {
-    id: "prod-12",
-    name: "কর্ডরয় উইন্টার শার্ট জ্যাকেট (Shacket)",
-    nameEn: "Heavy Corduroy Winter Shacket",
-    category: "jackets",
-    price: 2500,
-    salePrice: 1950,
-    description: "শীতের জন্য পারফেক্ট হেভি কর্ডরয় ফ্যাব্রিকের ওভারশার্ট বা শ্যাকেট। ডুয়াল ফ্ল্যাপ চেস্ট পকেট সহ আধুনিক কার্ভড হেম কাট। টি-শার্টের ওপর খুলে বা বন্ধ করে পরার চমৎকার পোশাক।",
-    image: "https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&w=800&q=80",
-    sizes: ["M", "L", "XL", "XXL"],
-    colors: ["Camel Brown", "Olive Green", "Charcoal Black"],
-    stock: 19,
-    rating: 4.7,
-    reviewsCount: 25,
-    isFeatured: false,
-    badge: "",
-    createdAt: new Date().toISOString()
+    "id": "prod-12",
+    "name": "কর্ডরয় উইন্টার শার্ট জ্যাকেট (Shacket)",
+    "nameEn": "Heavy Corduroy Winter Shacket",
+    "category": "jackets",
+    "price": 2500,
+    "salePrice": 1950,
+    "description": "শীতের জন্য পারফেক্ট হেভি কর্ডরয় ফ্যাব্রিকের ওভারশার্ট বা শ্যাকেট। ডুয়াল ফ্ল্যাপ চেস্ট পকেট সহ আধুনিক কার্ভড হেম কাট। টি-শার্টের ওপর খুলে বা বন্ধ করে পরার চমৎকার পোশাক।",
+    "image": "assets/images/products/prod-12.jpg",
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "colors": [
+      "Navy Blue",
+      "Olive Green",
+      "Charcoal Black"
+    ],
+    "stock": 19,
+    "rating": 4.7,
+    "reviewsCount": 25,
+    "isFeatured": false,
+    "badge": "",
+    "createdAt": "2026-11-22T04:28:46.049Z"
   }
 ];
-
 const initialOrders = [
   {
     id: "ORD-2026-1001",
@@ -333,24 +428,38 @@ function readJsonFile(filePath, defaultData) {
   try {
     if (!fs.existsSync(filePath)) {
       writeJsonFile(filePath, defaultData);
-      return defaultData;
+      return JSON.parse(JSON.stringify(defaultData));
     }
     const content = fs.readFileSync(filePath, 'utf8');
     if (!content.trim()) {
       writeJsonFile(filePath, defaultData);
-      return defaultData;
+      return JSON.parse(JSON.stringify(defaultData));
     }
     return JSON.parse(content);
   } catch (err) {
     console.error(`Error reading ${filePath}:`, err);
-    return defaultData;
+    return JSON.parse(JSON.stringify(defaultData));
   }
 }
 
 function writeJsonFile(filePath, data) {
-  const tempFile = `${filePath}.tmp`;
-  fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tempFile, filePath);
+  const tempFile = `${filePath}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}.tmp`;
+  try {
+    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tempFile, filePath);
+  } catch (err) {
+    // Fallback direct write if atomic rename encounters Windows file locks
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+    try {
+      if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+    } catch (_) {}
+  }
+}
+
+// Reset data to original seeds (useful for test isolation and factory reset)
+function resetData() {
+  writeJsonFile(PRODUCTS_FILE, JSON.parse(JSON.stringify(initialProducts)));
+  writeJsonFile(ORDERS_FILE, JSON.parse(JSON.stringify(initialOrders)));
 }
 
 // Initialize files if not present
@@ -366,20 +475,123 @@ function initializeData() {
 initializeData();
 
 // Products functions
+// Normalize image path for seamless file:// and http:// compatibility
+// Strict image & model safety rules: NO female models, NO human heads/faces.
+// Only headless product imagery (flat-lay, folded, hanger, ghost mannequin, or neck-down torso) is permitted.
+const DISALLOWED_IMAGE_KEYWORDS = [
+  'woman', 'women', 'female', 'females', 'girl', 'girls', 'lady', 'ladies', 'model-f',
+  '\u09ae\u09b9\u09bf\u09b2\u09be', '\u09a8\u09be\u09b0\u09c0', '\u09ae\u09c7\u09af\u09bc\u09c7', '\u09b2\u09c7\u09a1\u09bf\u09b8', '\u09b0\u09ae\u09a3\u09c0',
+  'face', 'faces', 'headshot', 'portrait', 'portraits', 'facial', 'selfie',
+  '\u09ae\u09c1\u0996', '\u09ae\u09be\u09a5\u09be', '\u099a\u09c7\u09b9\u09be\u09b0\u09be', '\u09ae\u09c1\u0996\u09ae\u09a3\u09cd\u09a1\u09b2'
+];
+
+const DISALLOWED_IMAGE_KEYWORDS_EN = /\b(women|womens|woman|womans|female|females|girl|girls|lady|ladies|model-f|face|faces|head|heads|headshot|portrait|portraits|facial|selfie)\b/i;
+const DISALLOWED_IMAGE_KEYWORDS_BN = /(\u09ae\u09b9\u09bf\u09b2\u09be|\u09a8\u09be\u09b0\u09c0|\u09ae\u09c7\u09af\u09bc\u09c7|\u09ae\u09c7\u09df\u09c7|\u09b2\u09c7\u09a1\u09bf|\u09b2\u09c7\u09a1\u09bf\u09b8|\u09b2\u09c7\u09a1\u09bf\u099c|\u09b0\u09ae\u09a3\u09c0|\u0995\u09c1\u09b0\u09cd\u09a4\u09bf|\u09ae\u09c1\u0996|\u09ae\u09be\u09a5\u09be|\u099a\u09c7\u09b9\u09be\u09b0\u09be|\u09ae\u09c1\u0996\u09ae\u09a3\u09cd\u09a1\u09b2|\u09aa\u09cd\u09b0\u09a4\u09bf\u0995\u09c3\u09a4\u09bf|\u09b8\u09c7\u09b2\u09ab\u09bf)/;
+
+const DISALLOWED_CONTEXT_KEYWORDS_EN = /\b(women|womens|woman|womans|female|females|girl|girls|lady|ladies|she|her)\b/i;
+const DISALLOWED_CONTEXT_KEYWORDS_BN = /(\u09ae\u09b9\u09bf\u09b2\u09be|\u09a8\u09be\u09b0\u09c0|\u09ae\u09c7\u09af\u09bc\u09c7|\u09ae\u09c7\u09df\u09c7|\u09b2\u09c7\u09a1\u09bf|\u09b2\u09c7\u09a1\u09bf\u09b8|\u09b2\u09c7\u09a1\u09bf\u099c|\u09b0\u09ae\u09a3\u09c0|\u0995\u09c1\u09b0\u09cd\u09a4\u09bf)/;
+
+const DISALLOWED_FACE_KEYWORDS_EN = /\b(face|faces|head|heads|portrait|portraits|headshot|headshots|facial|selfie|selfies)\b/i;
+const DISALLOWED_FACE_KEYWORDS_BN = /(\u09ae\u09c1\u0996|\u09ae\u09be\u09a5\u09be|\u099a\u09c7\u09b9\u09be\u09b0\u09be|\u09ae\u09c1\u0996\u09ae\u09a3\u09cd\u09a1\u09b2|\u09aa\u09cd\u09b0\u09a4\u09bf\u0995\u09c3\u09a4\u09bf|\u09b8\u09c7\u09b2\u09ab\u09bf)/;
+
+const DISALLOWED_STOCK_IDS = [
+  'photo-1509967419530-da38b4704bc6',
+  'photo-1539571696357-5a69c17a67c6',
+  'photo-1514866726862-0f081731e63f',
+  'photo-1617137984095-74e4e5e3613f',
+  'photo-1470071131384-001b85755536',
+  'photo-1569664605474-34544575faea',
+  'photo-1500625597061-d472abd2afbb',
+  'photo-1529946825183-536c6317f60e'
+];
+
+function validateProductImageSafety(imageStr, context = {}) {
+  const fullContext = ((context.name || '') + ' ' + (context.nameEn || '') + ' ' + (context.description || '') + ' ' + (context.category || '') + ' ' + (context.badge || '') + ' ' + (Array.isArray(context.tags) ? context.tags.join(' ') : (context.tags || ''))).toLowerCase();
+  const normalizedContext = fullContext.replace(/[_\-+%./\\?&=]/g, ' ');
+
+  // 1. Text context checks: disallow female models/women references
+  if (DISALLOWED_CONTEXT_KEYWORDS_EN.test(normalizedContext) || DISALLOWED_CONTEXT_KEYWORDS_BN.test(fullContext)) {
+    return {
+      valid: false,
+      error: 'এই প্ল্যাটফর্মে কোনো মহিলা বা নারী মডেলের পোশাক প্রদর্শন ও বিবরণ সম্পূর্ণ নিষিদ্ধ। শুধুমাত্র পুরুষ ও সাধারণ শীতবস্ত্র অনুমোদিত।'
+    };
+  }
+
+  // 2. Text context checks: disallow human faces, heads, portraits or selfies
+  if (DISALLOWED_FACE_KEYWORDS_EN.test(normalizedContext) || DISALLOWED_FACE_KEYWORDS_BN.test(fullContext)) {
+    return {
+      valid: false,
+      error: 'এই প্ল্যাটফর্মে মানুষের মুখ, মাথা বা পোট্রেট ছবি ও বিবরণ সম্পূর্ণ নিষিদ্ধ। শুধুমাত্র হেডলেস, ফ্ল্যাট-লে বা হ্যাঙ্গার পোশাক অনুমোদিত।'
+    };
+  }
+
+  // 3. Image URL / path checks
+  if (imageStr) {
+    const rawStr = String(imageStr).trim();
+    for (const id of DISALLOWED_STOCK_IDS) {
+      if (rawStr.toLowerCase().includes(id.toLowerCase())) {
+        return {
+          valid: false,
+          error: 'এই প্ল্যাটফর্মে কোনো মহিলা বা মানুষের মুখের ছবি ব্যবহার সম্পূর্ণ নিষিদ্ধ। শুধুমাত্র ফ্যাব্রিক, হ্যাঙ্গার, ফ্ল্যাট-লে বা হেডলেস পোশাকের ছবি অনুমোদিত।'
+        };
+      }
+    }
+
+    if (!rawStr.startsWith('data:image/')) {
+      const normalizedStr = rawStr.toLowerCase().replace(/[_\-+%./\\?&=]/g, ' ');
+      if (DISALLOWED_IMAGE_KEYWORDS_EN.test(normalizedStr) || DISALLOWED_IMAGE_KEYWORDS_BN.test(rawStr)) {
+        return {
+          valid: false,
+          error: 'এই প্ল্যাটফর্মে কোনো মহিলা বা মানুষের মুখের ছবি ব্যবহার সম্পূর্ণ নিষিদ্ধ। শুধুমাত্র ফ্যাব্রিক, হ্যাঙ্গার, ফ্ল্যাট-লে বা হেডলেস পোশাকের ছবি অনুমোদিত।'
+        };
+      }
+    }
+  }
+
+  return { valid: true };
+}
+
+function normalizeProductImage(img) {
+  if (!img || !String(img).trim()) {
+    return 'assets/images/himalayan-jacket.jpg';
+  }
+  let str = String(img).trim();
+  const safety = validateProductImageSafety(str);
+  if (!safety.valid) {
+    return 'assets/images/himalayan-jacket.jpg';
+  }
+  if (/^(https?:|\/\/|data:)/i.test(str)) {
+    return str;
+  }
+  if (str.startsWith('/') && !str.startsWith('//')) {
+    str = str.replace(/^\/+/, '');
+  }
+  return str;
+}
+
+function getEffectivePrice(p) {
+  if (typeof p.salePrice === 'number' && p.salePrice >= 0 && p.salePrice < p.price) {
+    return p.salePrice;
+  }
+  return typeof p.price === 'number' ? p.price : 0;
+}
+
 function getProducts(filters = {}) {
   let products = readJsonFile(PRODUCTS_FILE, initialProducts);
 
   if (filters.category && filters.category !== 'all') {
-    products = products.filter(p => p.category.toLowerCase() === filters.category.toLowerCase());
+    products = products.filter(p => p.category && p.category.toLowerCase() === filters.category.toLowerCase());
   }
 
   if (filters.search) {
     const s = filters.search.toLowerCase().trim();
     products = products.filter(p => 
+      (p.id && p.id.toLowerCase().includes(s)) ||
       (p.name && p.name.toLowerCase().includes(s)) ||
       (p.nameEn && p.nameEn.toLowerCase().includes(s)) ||
       (p.description && p.description.toLowerCase().includes(s)) ||
-      (p.category && p.category.toLowerCase().includes(s))
+      (p.category && p.category.toLowerCase().includes(s)) ||
+      (p.badge && p.badge.toLowerCase().includes(s))
     );
   }
 
@@ -387,25 +599,30 @@ function getProducts(filters = {}) {
     products = products.filter(p => p.isFeatured === true);
   }
 
-  if (filters.minPrice) {
+  if (filters.minPrice !== undefined && filters.minPrice !== null && filters.minPrice !== '') {
     const min = parseFloat(filters.minPrice);
     if (!isNaN(min)) {
-      products = products.filter(p => (p.salePrice || p.price) >= min);
+      products = products.filter(p => getEffectivePrice(p) >= min);
     }
   }
 
-  if (filters.maxPrice) {
+  if (filters.maxPrice !== undefined && filters.maxPrice !== null && filters.maxPrice !== '') {
     const max = parseFloat(filters.maxPrice);
     if (!isNaN(max)) {
-      products = products.filter(p => (p.salePrice || p.price) <= max);
+      products = products.filter(p => getEffectivePrice(p) <= max);
     }
   }
 
   if (filters.sort) {
-    if (filters.sort === 'price-asc') {
-      products.sort((a, b) => (a.salePrice || a.price) - (b.salePrice || b.price));
+    if (filters.sort === 'featured') {
+      products.sort((a, b) => {
+        if (b.isFeatured !== a.isFeatured) return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+        return (b.rating || 0) - (a.rating || 0);
+      });
+    } else if (filters.sort === 'price-asc') {
+      products.sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
     } else if (filters.sort === 'price-desc') {
-      products.sort((a, b) => (b.salePrice || b.price) - (a.salePrice || a.price));
+      products.sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
     } else if (filters.sort === 'rating') {
       products.sort((a, b) => (b.rating || 0) - (a.rating || 0));
     } else if (filters.sort === 'newest') {
@@ -413,26 +630,45 @@ function getProducts(filters = {}) {
     }
   }
 
-  return products;
+  return products.map(p => ({
+    ...p,
+    image: normalizeProductImage(p.image)
+  }));
 }
 
 function getProductById(id) {
   const products = readJsonFile(PRODUCTS_FILE, initialProducts);
-  return products.find(p => p.id === id) || null;
+  const found = products.find(p => p.id === id);
+  return found ? { ...found, image: normalizeProductImage(found.image) } : null;
 }
 
 function createProduct(productData) {
   const products = readJsonFile(PRODUCTS_FILE, initialProducts);
   const newId = `prod-${Date.now()}`;
+  const price = Math.max(0, parseFloat(productData.price) || 0);
+
+  let salePrice = price;
+  if (productData.salePrice !== undefined && productData.salePrice !== '' && productData.salePrice !== null) {
+    const sp = parseFloat(productData.salePrice);
+    if (!isNaN(sp)) {
+      salePrice = Math.min(price, Math.max(0, sp));
+    }
+  }
+
+  const safety = validateProductImageSafety(productData.image, productData);
+  if (!safety.valid) {
+    throw new Error(safety.error);
+  }
+
   const newProduct = {
     id: newId,
     name: productData.name ? String(productData.name).trim() : 'নতুন শীতবস্ত্র',
     nameEn: productData.nameEn ? String(productData.nameEn).trim() : '',
     category: productData.category ? String(productData.category).trim() : 'jackets',
-    price: Math.max(0, parseFloat(productData.price) || 0),
-    salePrice: productData.salePrice ? Math.max(0, parseFloat(productData.salePrice)) : (parseFloat(productData.price) || 0),
+    price: price,
+    salePrice: salePrice,
     description: productData.description ? String(productData.description).trim() : '',
-    image: productData.image && productData.image.trim() ? productData.image.trim() : 'https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=800&q=80',
+    image: normalizeProductImage(productData.image),
     sizes: Array.isArray(productData.sizes) && productData.sizes.length > 0 ? productData.sizes : ["M", "L", "XL"],
     colors: Array.isArray(productData.colors) && productData.colors.length > 0 ? productData.colors : ["Standard"],
     stock: Math.max(0, parseInt(productData.stock, 10) || 0),
@@ -454,15 +690,46 @@ function updateProduct(id, updateData) {
   if (index === -1) return null;
 
   const current = products[index];
+
+  const safety = validateProductImageSafety(
+    updateData.image !== undefined ? updateData.image : current.image,
+    {
+      name: updateData.name !== undefined ? updateData.name : current.name,
+      nameEn: updateData.nameEn !== undefined ? updateData.nameEn : current.nameEn,
+      description: updateData.description !== undefined ? updateData.description : current.description,
+      category: updateData.category !== undefined ? updateData.category : current.category,
+      badge: updateData.badge !== undefined ? updateData.badge : current.badge,
+      tags: updateData.tags !== undefined ? updateData.tags : current.tags
+    }
+  );
+  if (!safety.valid) {
+    throw new Error(safety.error);
+  }
+  const newPrice = updateData.price !== undefined ? Math.max(0, parseFloat(updateData.price) || 0) : current.price;
+
+  let newSalePrice = current.salePrice;
+  if (updateData.salePrice !== undefined) {
+    if (updateData.salePrice === '' || updateData.salePrice === null) {
+      newSalePrice = newPrice;
+    } else {
+      const sp = parseFloat(updateData.salePrice);
+      if (!isNaN(sp)) {
+        newSalePrice = Math.min(newPrice, Math.max(0, sp));
+      }
+    }
+  } else if (newPrice < current.salePrice) {
+    newSalePrice = newPrice;
+  }
+
   const updated = {
     ...current,
     name: updateData.name !== undefined ? String(updateData.name).trim() : current.name,
     nameEn: updateData.nameEn !== undefined ? String(updateData.nameEn).trim() : current.nameEn,
     category: updateData.category !== undefined ? String(updateData.category).trim() : current.category,
-    price: updateData.price !== undefined ? Math.max(0, parseFloat(updateData.price) || 0) : current.price,
-    salePrice: updateData.salePrice !== undefined ? Math.max(0, parseFloat(updateData.salePrice) || 0) : current.salePrice,
+    price: newPrice,
+    salePrice: newSalePrice,
     description: updateData.description !== undefined ? String(updateData.description).trim() : current.description,
-    image: updateData.image !== undefined && updateData.image.trim() ? updateData.image.trim() : current.image,
+    image: updateData.image !== undefined ? normalizeProductImage(updateData.image) : normalizeProductImage(current.image),
     sizes: Array.isArray(updateData.sizes) ? updateData.sizes : current.sizes,
     colors: Array.isArray(updateData.colors) ? updateData.colors : current.colors,
     stock: updateData.stock !== undefined ? Math.max(0, parseInt(updateData.stock, 10) || 0) : current.stock,
@@ -500,11 +767,30 @@ function getOrderById(id) {
   return orders.find(o => o.id === id) || null;
 }
 
-function createOrder(orderPayload) {
-  const { customer, items, deliveryFee = 60, couponCode = '' } = orderPayload;
+function normalizeBanglaNumbers(str) {
+  const bd = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+  return String(str ?? '').replace(/[০-৯]/g, d => bd[d]);
+}
 
-  if (!customer || !customer.name || !customer.phone || !customer.address) {
-    throw new Error("কাস্টমারের নাম, ফোন নম্বর এবং সম্পূর্ণ ঠিকানা দেওয়া আবশ্যক।");
+function createOrder(orderPayload) {
+  const { customer, items, couponCode = '' } = orderPayload;
+
+  if (!customer || !customer.name || !String(customer.name).trim()) {
+    throw new Error("কাস্টমারের পূর্ণ নাম দেওয়া আবশ্যক।");
+  }
+
+  if (!customer.phone) {
+    throw new Error("কাস্টমারের ফোন নম্বর দেওয়া আবশ্যক।");
+  }
+
+  const rawPhone = normalizeBanglaNumbers(customer.phone).replace(/[\s-]/g, '');
+  const normalizedPhone = rawPhone.replace(/^(?:\+?88|0088)?/, '');
+  if (!/^01[3-9]\d{8}$/.test(normalizedPhone)) {
+    throw new Error("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01712345678)।");
+  }
+
+  if (!customer.address || !String(customer.address).trim()) {
+    throw new Error("কাস্টমারের সম্পূর্ণ ডেলিভারি ঠিকানা দেওয়া আবশ্যক।");
   }
 
   if (!Array.isArray(items) || items.length === 0) {
@@ -513,8 +799,9 @@ function createOrder(orderPayload) {
 
   const products = readJsonFile(PRODUCTS_FILE, initialProducts);
 
-  // Validate items and check stock
+  // Validate items and aggregate stock requirement
   const processedItems = [];
+  const requiredStockMap = {};
   let subtotal = 0;
 
   for (const item of items) {
@@ -523,16 +810,15 @@ function createOrder(orderPayload) {
       throw new Error(`পণ্য আইডি ${item.productId} খুঁজে পাওয়া যায়নি।`);
     }
 
-    const qty = parseInt(item.quantity, 10) || 1;
-    if (qty <= 0) {
-      throw new Error("পণ্যের পরিমাণ অবশ্যই ১ বা তার বেশি হতে হবে।");
+    const rawQty = normalizeBanglaNumbers(item.quantity).trim();
+    const qty = Number(rawQty);
+    if (isNaN(qty) || !Number.isInteger(qty) || qty <= 0) {
+      throw new Error("পণ্যের পরিমাণ অবশ্যই পূর্ণসংখ্যা (১ বা তার বেশি) হতে হবে।");
     }
 
-    if (product.stock < qty) {
-      throw new Error(`দুঃখিত, '${product.name}' পর্যাপ্ত স্টক নেই। বর্তমান স্টক: ${product.stock}`);
-    }
+    requiredStockMap[product.id] = (requiredStockMap[product.id] || 0) + qty;
 
-    const price = product.salePrice || product.price;
+    const price = getEffectivePrice(product);
     const itemTotal = price * qty;
     subtotal += itemTotal;
 
@@ -546,23 +832,41 @@ function createOrder(orderPayload) {
       itemTotal: itemTotal,
       image: product.image
     });
+  }
 
-    // Deduct stock
-    product.stock -= qty;
+  // Phase 1: Verify total required stock across all items
+  for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
+    const product = products.find(p => p.id === prodId);
+    const currentStock = typeof product.stock === 'number' ? product.stock : 0;
+    if (currentStock < totalNeeded) {
+      throw new Error(`দুঃখিত, '${product.name}' পর্যাপ্ত স্টক নেই। বর্তমান স্টক: ${currentStock}, প্রয়োজন: ${totalNeeded}`);
+    }
+  }
+
+  // Phase 2: Deduct stock atomically
+  for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
+    const product = products.find(p => p.id === prodId);
+    product.stock -= totalNeeded;
   }
 
   // Calculate discount based on valid coupon
   let discount = 0;
+  let appliedCoupon = '';
   const cleanCoupon = String(couponCode || '').trim().toUpperCase();
   if (cleanCoupon === 'WINTER20') {
     discount = Math.round(subtotal * 0.20);
+    appliedCoupon = 'WINTER20';
   } else if (cleanCoupon === 'WINTER10' || cleanCoupon === 'SHEET10') {
     discount = Math.round(subtotal * 0.10);
+    appliedCoupon = cleanCoupon;
   } else if (cleanCoupon === 'FLAT100') {
     discount = Math.min(100, subtotal);
+    appliedCoupon = 'FLAT100';
   }
 
-  const fee = parseFloat(deliveryFee) || 0;
+  // Enforce delivery fee based on customer destination (prevents client fee tampering)
+  const isDhaka = /ঢাকা|dhaka/i.test(customer.district || '');
+  const fee = isDhaka ? 60 : 120;
   const total = Math.max(0, subtotal - discount + fee);
 
   const orderId = `ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
@@ -571,7 +875,7 @@ function createOrder(orderPayload) {
     id: orderId,
     customer: {
       name: String(customer.name).trim(),
-      phone: String(customer.phone).trim(),
+      phone: normalizedPhone,
       address: String(customer.address).trim(),
       district: customer.district ? String(customer.district).trim() : 'ঢাকা (Dhaka)',
       notes: customer.notes ? String(customer.notes).trim() : ''
@@ -579,7 +883,7 @@ function createOrder(orderPayload) {
     items: processedItems,
     subtotal,
     discount,
-    couponCode: cleanCoupon,
+    couponCode: appliedCoupon,
     deliveryFee: fee,
     total,
     paymentMethod: orderPayload.paymentMethod || 'Cash on Delivery',
@@ -608,6 +912,55 @@ function updateOrderStatus(id, newStatus) {
   const order = orders.find(o => o.id === id);
   if (!order) return null;
 
+  const oldStatus = order.status;
+  if (oldStatus !== newStatus) {
+    if (oldStatus !== 'Cancelled' && newStatus === 'Cancelled') {
+      // Restore stock when cancelled
+      const products = readJsonFile(PRODUCTS_FILE, initialProducts);
+      for (const item of (order.items || [])) {
+        const product = products.find(p => p.id === item.productId);
+        if (product) {
+          const itemQty = parseInt(item.quantity, 10) || 1;
+          product.stock = (typeof product.stock === 'number' ? product.stock : 0) + itemQty;
+        }
+      }
+      writeJsonFile(PRODUCTS_FILE, products);
+    } else if (oldStatus === 'Cancelled' && newStatus !== 'Cancelled') {
+      // Re-deduct stock if restoring an order from Cancelled
+      const products = readJsonFile(PRODUCTS_FILE, initialProducts);
+
+      // Aggregate total required quantities per productId across all items
+      const requiredStockMap = {};
+      for (const item of (order.items || [])) {
+        const itemQty = parseInt(item.quantity, 10) || 1;
+        requiredStockMap[item.productId] = (requiredStockMap[item.productId] || 0) + itemQty;
+      }
+
+      // Phase 1: Verify all products exist and have adequate stock for the total required quantities
+      for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
+        const product = products.find(p => p.id === prodId);
+        if (!product) {
+          const itemInfo = (order.items || []).find(i => i.productId === prodId);
+          const prodName = (itemInfo && itemInfo.name) || prodId;
+          throw new Error(`অর্ডার পুনর্বহাল করা সম্ভব নয়: পণ্যটি '${prodName}' ক্যাটালগ থেকে মুছে ফেলা হয়েছে।`);
+        }
+        const currentStock = typeof product.stock === 'number' ? product.stock : 0;
+        if (currentStock < totalNeeded) {
+          throw new Error(`অর্ডার পুনর্বহাল করা সম্ভব নয়: '${product.name}' পর্যাপ্ত স্টক নেই (বর্তমান স্টক: ${currentStock}, প্রয়োজন: ${totalNeeded})।`);
+        }
+      }
+
+      // Phase 2: Deduct stock only when all items are verified
+      for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
+        const product = products.find(p => p.id === prodId);
+        if (product) {
+          product.stock -= totalNeeded;
+        }
+      }
+      writeJsonFile(PRODUCTS_FILE, products);
+    }
+  }
+
   order.status = newStatus;
   order.updatedAt = new Date().toISOString();
   writeJsonFile(ORDERS_FILE, orders);
@@ -620,8 +973,8 @@ function getStats() {
   const orders = readJsonFile(ORDERS_FILE, initialOrders);
 
   const totalProducts = products.length;
-  const lowStockProducts = products.filter(p => p.stock <= 5);
-  const totalStockCount = products.reduce((sum, p) => sum + (p.stock || 0), 0);
+  const lowStockProducts = products.filter(p => (typeof p.stock === 'number' ? p.stock : 0) <= 5);
+  const totalStockCount = products.reduce((sum, p) => sum + (typeof p.stock === 'number' ? p.stock : 0), 0);
 
   const totalOrders = orders.length;
   const pendingOrders = orders.filter(o => o.status === 'Pending').length;
@@ -650,6 +1003,9 @@ function getStats() {
 }
 
 module.exports = {
+  validateProductImageSafety,
+  DISALLOWED_IMAGE_KEYWORDS,
+  DISALLOWED_STOCK_IDS,
   getProducts,
   getProductById,
   createProduct,
@@ -660,6 +1016,9 @@ module.exports = {
   createOrder,
   updateOrderStatus,
   getStats,
+  resetData,
+  initialProducts,
+  initialOrders,
   PRODUCTS_FILE,
   ORDERS_FILE
 };

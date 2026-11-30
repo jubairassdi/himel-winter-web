@@ -54,17 +54,54 @@ router.get('/:id', (req, res) => {
 // POST /api/products - create new product
 router.post('/', (req, res) => {
   try {
-    const { name, price } = req.body;
-    if (!name || name.trim() === '') {
+    const { name, price, salePrice, stock } = req.body;
+    if (!name || String(name).trim() === '') {
       return res.status(400).json({
         success: false,
         message: 'পণ্যের নাম দেওয়া বাধ্যতামূলক।'
       });
     }
-    if (price === undefined || isNaN(parseFloat(price)) || parseFloat(price) < 0) {
+
+    const numPrice = parseFloat(price);
+    if (price === undefined || isNaN(numPrice) || numPrice < 0) {
       return res.status(400).json({
         success: false,
         message: 'সঠিক মূল্য প্রদান করুন।'
+      });
+    }
+
+    if (salePrice !== undefined && salePrice !== '' && salePrice !== null) {
+      const numSalePrice = parseFloat(salePrice);
+      if (isNaN(numSalePrice) || numSalePrice < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'সঠিক ডিসকাউন্ট মূল্য প্রদান করুন।'
+        });
+      }
+      if (numSalePrice > numPrice) {
+        return res.status(400).json({
+          success: false,
+          message: 'ডিসকাউন্ট মূল্য সাধারণ মূল্যের চেয়ে বেশি হতে পারে না।'
+        });
+      }
+    }
+
+    if (stock !== undefined && stock !== '' && stock !== null) {
+      const numStock = Number(stock);
+      if (isNaN(numStock) || !Number.isInteger(numStock) || numStock < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'স্টক পরিমাণ ০ বা তার বেশি পূর্ণসংখ্যা হতে হবে।'
+        });
+      }
+    }
+
+    // Strict image & model safety check: NO female models, NO human heads/faces
+    const safety = dataManager.validateProductImageSafety(req.body.image, req.body);
+    if (!safety.valid) {
+      return res.status(400).json({
+        success: false,
+        message: safety.error
       });
     }
 
@@ -75,10 +112,9 @@ router.post('/', (req, res) => {
       data: newProduct
     });
   } catch (error) {
-    res.status(500).json({
+    res.status(400).json({
       success: false,
-      message: 'নতুন পণ্য সংরক্ষণে সমস্যা হয়েছে।',
-      error: error.message
+      message: error.message || 'নতুন পণ্য সংরক্ষণে সমস্যা হয়েছে।'
     });
   }
 });
@@ -86,23 +122,88 @@ router.post('/', (req, res) => {
 // PUT /api/products/:id - update product
 router.put('/:id', (req, res) => {
   try {
-    const updated = dataManager.updateProduct(req.params.id, req.body);
-    if (!updated) {
+    const existing = dataManager.getProductById(req.params.id);
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'হালনাগাদ করার জন্য পণ্যটি পাওয়া যায়নি।'
       });
     }
+
+    const { name, price, salePrice, stock } = req.body;
+
+    if (name !== undefined && String(name).trim() === '') {
+      return res.status(400).json({
+        success: false,
+        message: 'পণ্যের নাম খালি রাখা যাবে না।'
+      });
+    }
+
+    let effectivePrice = existing.price;
+    if (price !== undefined) {
+      const numPrice = parseFloat(price);
+      if (isNaN(numPrice) || numPrice < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'সঠিক মূল্য প্রদান করুন।'
+        });
+      }
+      effectivePrice = numPrice;
+    }
+
+    if (salePrice !== undefined && salePrice !== '' && salePrice !== null) {
+      const numSalePrice = parseFloat(salePrice);
+      if (isNaN(numSalePrice) || numSalePrice < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'সঠিক ডিসকাউন্ট মূল্য প্রদান করুন।'
+        });
+      }
+      if (numSalePrice > effectivePrice) {
+        return res.status(400).json({
+          success: false,
+          message: 'ডিসকাউন্ট মূল্য সাধারণ মূল্যের চেয়ে বেশি হতে পারে না।'
+        });
+      }
+    }
+
+    if (stock !== undefined && stock !== '' && stock !== null) {
+      const numStock = Number(stock);
+      if (isNaN(numStock) || !Number.isInteger(numStock) || numStock < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'স্টক পরিমাণ ০ বা তার বেশি পূর্ণসংখ্যা হতে হবে।'
+        });
+      }
+    }
+
+    // Strict image & model safety check: NO female models, NO human heads/faces
+    const targetImage = req.body.image !== undefined ? req.body.image : existing.image;
+    const safety = dataManager.validateProductImageSafety(targetImage, {
+      name: req.body.name !== undefined ? req.body.name : existing.name,
+      nameEn: req.body.nameEn !== undefined ? req.body.nameEn : existing.nameEn,
+      description: req.body.description !== undefined ? req.body.description : existing.description,
+      category: req.body.category !== undefined ? req.body.category : existing.category,
+      badge: req.body.badge !== undefined ? req.body.badge : existing.badge,
+      tags: req.body.tags !== undefined ? req.body.tags : existing.tags
+    });
+    if (!safety.valid) {
+      return res.status(400).json({
+        success: false,
+        message: safety.error
+      });
+    }
+
+    const updated = dataManager.updateProduct(req.params.id, req.body);
     res.json({
       success: true,
       message: 'পণ্যটি সফলভাবে হালনাগাদ করা হয়েছে।',
       data: updated
     });
   } catch (error) {
-    res.status(500).json({
+    res.status(400).json({
       success: false,
-      message: 'পণ্য আপডেট করতে সমস্যা হয়েছে।',
-      error: error.message
+      message: error.message || 'পণ্য আপডেট করতে সমস্যা হয়েছে।'
     });
   }
 });

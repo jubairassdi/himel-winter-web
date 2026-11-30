@@ -3,31 +3,6 @@
  * Manages product rendering, filtering, search, sorting, and quick-view modal.
  */
 
-// Toast notification helper
-window.showToast = function(message, type = 'info') {
-  const container = document.getElementById('toastContainer');
-  if (!container) return;
-
-  const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
-  
-  const icon = type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ';
-  toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
-  container.appendChild(toast);
-
-  // Trigger animation
-  requestAnimationFrame(() => {
-    toast.classList.add('show');
-  });
-
-  setTimeout(() => {
-    toast.classList.remove('show');
-    setTimeout(() => {
-      if (toast.parentElement) toast.parentElement.removeChild(toast);
-    }, 300);
-  }, 3500);
-};
-
 const App = {
   products: [],
   activeCategory: 'all',
@@ -39,11 +14,39 @@ const App = {
   selectedQvColor: null,
   selectedQvQty: 1,
 
+  get fallbackProducts() {
+    if (window.fallbackProducts && Array.isArray(window.fallbackProducts) && window.fallbackProducts.length) {
+      return window.fallbackProducts;
+    }
+    return [];
+  },
+
   async init() {
     this.bindEvents();
-    await this.loadProducts();
     if (window.Cart) window.Cart.init();
     if (window.Checkout) window.Checkout.init();
+
+    // Hero image resilience: recover image if failed to load
+    const heroImg = document.getElementById('heroVisualImage');
+    if (heroImg) {
+      if (heroImg.complete && heroImg.naturalWidth === 0) {
+        if (window.HIMALAYAN_JACKET_DATA_URL) {
+          heroImg.src = window.HIMALAYAN_JACKET_DATA_URL;
+        } else {
+          heroImg.src = 'assets/images/placeholder.svg';
+        }
+      }
+      heroImg.addEventListener('error', function() {
+        if (window.HIMALAYAN_JACKET_DATA_URL && this.src !== window.HIMALAYAN_JACKET_DATA_URL) {
+          this.src = window.HIMALAYAN_JACKET_DATA_URL;
+        } else {
+          this.onerror = null;
+          this.src = 'assets/images/placeholder.svg';
+        }
+      });
+    }
+
+    await this.loadProducts();
   },
 
   async loadProducts() {
@@ -76,11 +79,14 @@ const App = {
 
       // Apply client-side price filter
       if (this.priceFilter === 'under1000') {
-        list = list.filter(p => (p.salePrice || p.price) < 1000);
+        list = list.filter(p => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price)) < 1000);
       } else if (this.priceFilter === '1000to2500') {
-        list = list.filter(p => (p.salePrice || p.price) >= 1000 && (p.salePrice || p.price) <= 2500);
+        list = list.filter(p => {
+          const ep = window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price);
+          return ep >= 1000 && ep <= 2500;
+        });
       } else if (this.priceFilter === 'over2500') {
-        list = list.filter(p => (p.salePrice || p.price) > 2500);
+        list = list.filter(p => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price)) > 2500);
       }
 
       this.products = list;
@@ -90,6 +96,37 @@ const App = {
         countEl.innerHTML = `<strong>${list.length}</strong> টি পণ্য প্রদর্শিত হচ্ছে`;
       }
     } catch (err) {
+      // Offline / Direct file:// mode fallback
+      if (this.fallbackProducts && this.fallbackProducts.length > 0) {
+        let list = [...this.fallbackProducts];
+        if (this.activeCategory && this.activeCategory !== 'all') {
+          list = list.filter(p => p.category === this.activeCategory);
+        }
+        if (this.searchQuery) {
+          const s = this.searchQuery.toLowerCase();
+          list = list.filter(p => 
+            (p.name && p.name.toLowerCase().includes(s)) || 
+            (p.nameEn && p.nameEn.toLowerCase().includes(s)) ||
+            (p.description && p.description.toLowerCase().includes(s))
+          );
+        }
+        if (this.priceFilter === 'under1000') {
+          list = list.filter(p => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price)) < 1000);
+        } else if (this.priceFilter === '1000to2500') {
+          list = list.filter(p => {
+            const ep = window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price);
+            return ep >= 1000 && ep <= 2500;
+          });
+        } else if (this.priceFilter === 'over2500') {
+          list = list.filter(p => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price)) > 2500);
+        }
+        this.products = list;
+        this.renderProducts(list);
+        if (countEl) {
+          countEl.innerHTML = `<strong>${list.length}</strong> টি পণ্য প্রদর্শিত হচ্ছে <span style="font-size:0.8rem; color:#f59e0b;">(অফলাইন প্রিভিউ)</span>`;
+        }
+        return;
+      }
       if (grid) {
         grid.innerHTML = `
           <div class="empty-catalog">
@@ -118,9 +155,14 @@ const App = {
     }
 
     grid.innerHTML = list.map(product => {
-      const hasDiscount = product.salePrice && product.salePrice < product.price;
-      const discountPercent = hasDiscount ? Math.round(((product.price - product.salePrice) / product.price) * 100) : 0;
-      const badgeClass = product.badge ? `badge-${product.badge.toLowerCase().replace(/\s+/g, '-')}` : '';
+      const effPrice = window.getEffectivePrice ? window.getEffectivePrice(product) : (product.salePrice || product.price);
+      const hasDiscount = typeof product.salePrice === 'number' && product.salePrice >= 0 && product.salePrice < product.price;
+      const discountPercent = (hasDiscount && product.price > 0) ? Math.round(((product.price - effPrice) / product.price) * 100) : 0;
+      const cleanBadge = window.escapeHtml(product.badge || '');
+      const badgeClass = cleanBadge ? `badge-${cleanBadge.toLowerCase().replace(/\s+/g, '-')}` : '';
+      const cleanName = window.escapeHtml(product.name);
+      const cleanId = window.escapeHtml(product.id);
+      const resolvedImg = window.resolveImagePath ? window.resolveImagePath(product.image) : (product.image || 'assets/images/placeholder.svg');
 
       const isOutOfStock = product.stock <= 0;
       const isLowStock = product.stock > 0 && product.stock <= 5;
@@ -131,19 +173,19 @@ const App = {
         : `<span class="stock-indicator stock-in">✓ ইন স্টক (${product.stock} টি)</span>`;
 
       return `
-        <div class="product-card" data-id="${product.id}">
-          <div class="card-image-box">
-            ${product.badge ? `<span class="badge-tag ${badgeClass}">${product.badge}</span>` : ''}
+        <div class="product-card" data-id="${cleanId}">
+          <div class="card-image-box" onclick="App.openQuickView(this.closest('.product-card').dataset.id)" style="cursor: pointer;" title="বিস্তারিত দেখতে ক্লিক করুন">
+            ${cleanBadge ? `<span class="badge-tag ${badgeClass}">${cleanBadge}</span>` : ''}
             ${hasDiscount ? `<span class="discount-tag">-${discountPercent}%</span>` : ''}
-            <img src="${product.image}" alt="${product.name}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=600&q=80'">
+            <img src="${window.escapeHtml(resolvedImg)}" alt="${cleanName}" loading="lazy" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';if(this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1'){this.src='assets/images/himalayan-jacket.jpg';}else{this.src='assets/images/products/${cleanId}.jpg';}}else if(this.dataset.fallback==='1'){this.dataset.fallback='2';if(window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
             <div class="quick-view-overlay">
-              <button class="btn-quick-view" onclick="App.openQuickView('${product.id}')">🔍 দ্রুত দেখুন (Quick View)</button>
+              <button type="button" class="btn-quick-view" onclick="event.stopPropagation(); App.openQuickView(this.closest('.product-card').dataset.id)">🔍 দ্রুত দেখুন (Quick View)</button>
             </div>
           </div>
 
           <div class="card-content">
             <span class="card-category">${this.getCategoryLabel(product.category)}</span>
-            <h3 class="card-title" title="${product.name}">${product.name}</h3>
+            <h3 class="card-title" title="${cleanName}" onclick="App.openQuickView(this.closest('.product-card').dataset.id)" style="cursor: pointer;">${cleanName}</h3>
             
             <div class="card-rating">
               <span class="star-icons">★</span>
@@ -152,13 +194,13 @@ const App = {
             </div>
 
             <div class="card-price-row">
-              <span class="current-price">৳${(product.salePrice || product.price).toLocaleString('bn-BD')}</span>
+              <span class="current-price">৳${effPrice.toLocaleString('bn-BD')}</span>
               ${hasDiscount ? `<span class="old-price">৳${product.price.toLocaleString('bn-BD')}</span>` : ''}
             </div>
 
             ${stockText}
 
-            <button class="btn-add-cart" onclick="App.quickAddToCart('${product.id}')" ${isOutOfStock ? 'disabled' : ''}>
+            <button type="button" class="btn-add-cart" onclick="App.quickAddToCart(this.closest('.product-card').dataset.id)" ${isOutOfStock ? 'disabled' : ''}>
               ${isOutOfStock ? 'স্টক শেষ' : '🛒 ব্যাগে যোগ করুন'}
             </button>
           </div>
@@ -198,13 +240,15 @@ const App = {
   },
 
   openQuickView(productId) {
-    const product = this.products.find(p => p.id === productId);
+    const product = this.products.find(p => p.id === productId) || (this.fallbackProducts && this.fallbackProducts.find(p => p.id === productId));
     if (!product) return;
 
     this.currentQuickViewProduct = product;
     this.selectedQvSize = (product.sizes && product.sizes[0]) || 'Free Size';
     this.selectedQvColor = (product.colors && product.colors[0]) || 'Standard';
-    this.selectedQvQty = 1;
+
+    const isOutOfStock = product.stock <= 0;
+    this.selectedQvQty = isOutOfStock ? 0 : 1;
 
     const modal = document.getElementById('quickViewModal');
     const backdrop = document.getElementById('quickViewBackdrop');
@@ -220,13 +264,38 @@ const App = {
     const colorContainer = document.getElementById('qvColorsList');
     const qtyValueEl = document.getElementById('qvQtyValue');
 
-    if (imgEl) imgEl.src = product.image;
+    if (imgEl) {
+      const resolvedSrc = window.resolveImagePath ? window.resolveImagePath(product.image) : (product.image || 'assets/images/placeholder.svg');
+      imgEl.src = resolvedSrc;
+      imgEl.onerror = function() {
+        if (!this.dataset.fallback) {
+          this.dataset.fallback = '1';
+          if (product.id && product.id !== 'prod-1') {
+            this.src = `assets/images/products/${product.id}.jpg`;
+          } else if (window.HIMALAYAN_JACKET_DATA_URL) {
+            this.src = window.HIMALAYAN_JACKET_DATA_URL;
+          } else {
+            this.src = 'assets/images/himalayan-jacket.jpg';
+          }
+        } else if (this.dataset.fallback === '1') {
+          this.dataset.fallback = '2';
+          this.src = 'assets/images/placeholder.svg';
+        } else {
+          this.onerror = null;
+          this.src = 'assets/images/placeholder.svg';
+        }
+      };
+    }
     if (catEl) catEl.textContent = this.getCategoryLabel(product.category);
     if (titleEl) titleEl.textContent = product.name;
-    if (salePriceEl) salePriceEl.textContent = `৳${(product.salePrice || product.price).toLocaleString('bn-BD')}`;
+
+    const effPrice = window.getEffectivePrice ? window.getEffectivePrice(product) : (product.salePrice || product.price);
+    const hasDiscount = typeof product.salePrice === 'number' && product.salePrice >= 0 && product.salePrice < product.price;
+
+    if (salePriceEl) salePriceEl.textContent = `৳${effPrice.toLocaleString('bn-BD')}`;
     
     if (oldPriceEl) {
-      if (product.salePrice && product.salePrice < product.price) {
+      if (hasDiscount) {
         oldPriceEl.textContent = `৳${product.price.toLocaleString('bn-BD')}`;
         oldPriceEl.style.display = 'inline';
       } else {
@@ -239,24 +308,44 @@ const App = {
     if (stockEl) {
       stockEl.textContent = product.stock > 0 
         ? `উপলব্ধ স্টক: ${product.stock} টি` 
-        : 'স্টক শেষ';
+        : 'স্টক শেষ (Out of Stock)';
       stockEl.style.color = product.stock > 0 ? '#10b981' : '#ef4444';
     }
 
-    if (qtyValueEl) qtyValueEl.textContent = '1';
+    if (qtyValueEl) qtyValueEl.textContent = isOutOfStock ? '0' : '1';
+
+    const btnAdd = document.getElementById('btnQvAddToCart');
+    const btnBuy = document.getElementById('btnQvBuyNow');
+    const qvDec = document.getElementById('qvQtyDec');
+    const qvInc = document.getElementById('qvQtyInc');
+
+    if (btnAdd) {
+      btnAdd.disabled = isOutOfStock;
+      const span = btnAdd.querySelector('span');
+      if (span) span.textContent = isOutOfStock ? 'স্টক শেষ' : '🛒 ব্যাগে যোগ করুন';
+    }
+    if (btnBuy) {
+      btnBuy.disabled = isOutOfStock;
+      const span = btnBuy.querySelector('span');
+      if (span) span.textContent = isOutOfStock ? 'স্টক শেষ' : '⚡ এখনই অর্ডার করুন';
+    }
+    if (qvDec) qvDec.disabled = isOutOfStock;
+    if (qvInc) qvInc.disabled = isOutOfStock;
 
     // Render sizes
     if (sizeContainer) {
-      sizeContainer.innerHTML = (product.sizes || ['Free Size']).map((s, idx) => `
-        <button class="pill-option ${idx === 0 ? 'active' : ''}" onclick="App.selectQvSize('${s}', this)">${s}</button>
-      `).join('');
+      sizeContainer.innerHTML = (product.sizes || ['Free Size']).map((s, idx) => {
+        const cleanS = window.escapeHtml(s);
+        return `<button type="button" class="pill-option ${idx === 0 ? 'active' : ''}" data-size="${cleanS}" onclick="App.selectQvSize(this.dataset.size, this)">${cleanS}</button>`;
+      }).join('');
     }
 
     // Render colors
     if (colorContainer) {
-      colorContainer.innerHTML = (product.colors || ['Standard']).map((c, idx) => `
-        <button class="pill-option ${idx === 0 ? 'active' : ''}" onclick="App.selectQvColor('${c}', this)">${c}</button>
-      `).join('');
+      colorContainer.innerHTML = (product.colors || ['Standard']).map((c, idx) => {
+        const cleanC = window.escapeHtml(c);
+        return `<button type="button" class="pill-option ${idx === 0 ? 'active' : ''}" data-color="${cleanC}" onclick="App.selectQvColor(this.dataset.color, this)">${cleanC}</button>`;
+      }).join('');
     }
 
     if (modal) modal.classList.add('active');
@@ -283,7 +372,7 @@ const App = {
   },
 
   updateQvQty(change) {
-    if (!this.currentQuickViewProduct) return;
+    if (!this.currentQuickViewProduct || this.currentQuickViewProduct.stock <= 0) return;
     const max = this.currentQuickViewProduct.stock;
     let next = this.selectedQvQty + change;
     if (next < 1) next = 1;
@@ -398,12 +487,24 @@ const App = {
 
     const btnQvBuyNow = document.getElementById('btnQvBuyNow');
     if (btnQvBuyNow) btnQvBuyNow.addEventListener('click', () => this.addQvToCart(true));
+
+    // Keyboard ESC listener
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const qvModal = document.getElementById('quickViewModal');
+        if (qvModal && qvModal.classList.contains('active')) {
+          this.closeQuickView();
+        }
+      }
+    });
   }
 };
 
 window.App = App;
 
-// Auto initialize on DOM ready
-document.addEventListener('DOMContentLoaded', () => {
+// Auto initialize safely on DOM ready or immediately if already loaded
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => App.init());
+} else {
   App.init();
-});
+}

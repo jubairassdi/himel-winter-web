@@ -87,8 +87,10 @@
       <div class="hero-visual">
         <div class="hero-card">
           <img 
-            src="https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=800&q=80" 
-            alt="হিমালয়ান আল্ট্রা-ওয়ার্ম পাফার জ্যাকেট"
+            id="heroVisualImage"
+            src="assets/images/himalayan-jacket.jpg" 
+            alt="হিমালয়ান আল্ট্রা-ওয়ার্ম পাফার জ্যাকেট"
+            onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='../frontend/assets/images/himalayan-jacket.jpg';}else if(this.dataset.fb==='1'){this.dataset.fb='2';this.src='../assets/images/himalayan-jacket.jpg';}else if(this.dataset.fb==='2'){this.dataset.fb='3';if(window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}"
           >
           <div class="hero-floating-badge">
             <div>

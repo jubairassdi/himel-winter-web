@@ -2,11 +2,13 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert');
 const http = require('http');
 const app = require('../backend/server');
+const { resetData } = require('../backend/dataManager');
 
 let server;
 let baseUrl;
 
 before(async () => {
+  resetData();
   await new Promise((resolve) => {
     server = http.createServer(app);
     server.listen(0, () => {
@@ -18,6 +20,7 @@ before(async () => {
 });
 
 after(async () => {
+  resetData();
   await new Promise((resolve) => server.close(resolve));
 });
 
@@ -62,6 +65,13 @@ describe('Products API', () => {
     const res = await request('/api/products?search=' + encodeURIComponent('হুডি'));
     assert.strictEqual(res.status, 200);
     assert.ok(res.data.data.length > 0);
+  });
+
+  test('GET /api/products?sort=featured sorts featured items first', async () => {
+    const res = await request('/api/products?sort=featured');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.data.data.length > 0);
+    assert.strictEqual(res.data.data[0].isFeatured, true);
   });
 
   test('GET /api/products/:id returns single product', async () => {
@@ -122,6 +132,310 @@ describe('Products API', () => {
     });
     assert.strictEqual(deleteRes.status, 200);
     assert.strictEqual(deleteRes.data.success, true);
+  });
+
+  test('POST /api/products validates price, salePrice and stock edge cases', async () => {
+    // Negative price
+    const negPrice = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Neg Price Product', price: -500 })
+    });
+    assert.strictEqual(negPrice.status, 400);
+
+    // salePrice > price
+    const highSalePrice = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Invalid Discount', price: 1000, salePrice: 1500 })
+    });
+    assert.strictEqual(highSalePrice.status, 400);
+
+    // Negative stock
+    const negStock = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Negative Stock', price: 1000, stock: -5 })
+    });
+    assert.strictEqual(negStock.status, 400);
+
+    // Fractional stock (2.5)
+    const fracStock = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Fractional Stock', price: 1000, stock: 2.5 })
+    });
+    assert.strictEqual(fracStock.status, 400);
+
+    // Whitespace only name
+    const spaceName = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: '   ', price: 1000 })
+    });
+    assert.strictEqual(spaceName.status, 400);
+  });
+
+  test('PUT /api/products/:id validates update inputs', async () => {
+    // Attempting empty name
+    const emptyNameRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({ name: '   ' })
+    });
+    assert.strictEqual(emptyNameRes.status, 400);
+
+    // Attempting negative price
+    const negPriceRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({ price: -100 })
+    });
+    assert.strictEqual(negPriceRes.status, 400);
+
+    // Attempting negative stock
+    const negStockRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({ stock: -10 })
+    });
+    assert.strictEqual(negStockRes.status, 400);
+
+    // Attempting fractional stock
+    const fracStockRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({ stock: 3.5 })
+    });
+    assert.strictEqual(fracStockRes.status, 400);
+
+    // Attempting salePrice > existing product price without supplying price
+    const p1 = await request('/api/products/prod-1');
+    const existingPrice = p1.data.data.price;
+    const excessiveSalePriceRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({ salePrice: existingPrice + 1000 })
+    });
+    assert.strictEqual(excessiveSalePriceRes.status, 400);
+  });
+
+  test('GET /api/products?minPrice=0 filters correctly without dropping 0', async () => {
+    const res = await request('/api/products?minPrice=0&maxPrice=1500');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.data.data.length > 0);
+    res.data.data.forEach(p => {
+      const effPrice = p.salePrice || p.price;
+      assert.ok(effPrice <= 1500);
+    });
+  });
+
+  test('POST /api/products enforces strict safety rules: rejects female models and human faces', async () => {
+    // Attempt female model image URL
+    const femaleRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'নতুন জ্যাকেট',
+        price: 2500,
+        image: 'https://images.unsplash.com/photo-woman-modeling-winter-jacket.jpg'
+      })
+    });
+    assert.strictEqual(femaleRes.status, 400);
+    assert.ok(femaleRes.data.message.includes('নিষিদ্ধ'));
+
+    // Attempt female keyword in Bengali
+    const femaleBnRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'মহিলাদের স্টাইলিশ হুডি',
+        price: 1800,
+        image: 'assets/images/products/prod-2.jpg'
+      })
+    });
+    assert.strictEqual(femaleBnRes.status, 400);
+
+    // Attempt human face/portrait image URL
+    const faceRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'উইন্টার ওভারকোট',
+        price: 3200,
+        image: 'https://images.unsplash.com/photo-face-portrait-model.jpg'
+      })
+    });
+    assert.strictEqual(faceRes.status, 400);
+    assert.ok(faceRes.data.message.includes('নিষিদ্ধ'));
+
+    // Attempt disallowed known stock photo ID with female model
+    const stockIdRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'কোরিয়ান হুডি',
+        price: 2100,
+        image: 'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format'
+      })
+    });
+    assert.strictEqual(stockIdRes.status, 400);
+
+    // Attempt female model URL with underscore delimiters
+    const underscoreUrlRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'উইন্ডপ্রুফ জ্যাকেট',
+        price: 2300,
+        image: 'https://example.com/GIRL_pose_winter.jpg'
+      })
+    });
+    assert.strictEqual(underscoreUrlRes.status, 400);
+
+    // Attempt female keyword in English context (e.g. Womens plural)
+    const womensEnRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'উইন্টার ওভারকোট',
+        nameEn: 'Womens Puffer Overcoat',
+        price: 3400,
+        image: 'assets/images/products/prod-1.jpg'
+      })
+    });
+    assert.strictEqual(womensEnRes.status, 400);
+
+    // Attempt female keyword in category
+    const femaleCatRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'শীতের শাল',
+        price: 1500,
+        category: 'women-clothing',
+        image: 'assets/images/products/prod-3.jpg'
+      })
+    });
+    assert.strictEqual(femaleCatRes.status, 400);
+
+    // Attempt female keyword in description
+    const femaleDescRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'শীতের মাফলার',
+        price: 800,
+        description: 'মেয়েদের ব্যবহারের জন্য চমৎকার উলের মাফলার।',
+        image: 'assets/images/products/prod-11.jpg'
+      })
+    });
+    assert.strictEqual(femaleDescRes.status, 400);
+
+    // Attempt face/portrait keywords in product name
+    const faceNameRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'Headshot Portrait Model Jacket',
+        price: 2500,
+        image: 'assets/images/products/prod-1.jpg'
+      })
+    });
+    assert.strictEqual(faceNameRes.status, 400);
+    assert.ok(faceNameRes.data.message.includes('নিষিদ্ধ'));
+
+    // Attempt face/portrait keywords in Bengali description
+    const faceDescRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'উইন্টার জ্যাকেট',
+        price: 2200,
+        description: 'মডেলের মুখ ও মাথা পরিষ্কার দেখা যাচ্ছে।',
+        image: 'assets/images/products/prod-1.jpg'
+      })
+    });
+    assert.strictEqual(faceDescRes.status, 400);
+    assert.ok(faceDescRes.data.message.includes('নিষিদ্ধ'));
+
+    // Attempt female keyword in tags
+    const femaleTagsRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'উলের মাফলার',
+        price: 900,
+        tags: ['winter', 'women', 'warm'],
+        image: 'assets/images/products/prod-11.jpg'
+      })
+    });
+    assert.strictEqual(femaleTagsRes.status, 400);
+
+    // Attempt face/head keyword in tags
+    const faceTagsRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'উলের সোয়েটার',
+        price: 1900,
+        tags: ['winter', 'portrait', 'cozy'],
+        image: 'assets/images/products/prod-4.jpg'
+      })
+    });
+    assert.strictEqual(faceTagsRes.status, 400);
+
+    // Valid headless clothing image succeeds
+    const validRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'প্রিমিয়াম জ্যাকেট',
+        nameEn: 'Premium Headless Jacket',
+        price: 2800,
+        image: 'assets/images/products/prod-1.jpg'
+      })
+    });
+    assert.strictEqual(validRes.status, 201);
+    assert.strictEqual(validRes.data.success, true);
+    assert.strictEqual(validRes.data.data.image, 'assets/images/products/prod-1.jpg');
+    if (validRes.data && validRes.data.data && validRes.data.data.id) {
+      await request('/api/products/' + validRes.data.data.id, { method: 'DELETE' });
+    }
+  });
+
+  test('PUT /api/products/:id rejects disallowed female and face images on update', async () => {
+    const updateRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({
+        image: 'https://images.unsplash.com/photo-girl-wearing-jacket.jpg'
+      })
+    });
+    assert.strictEqual(updateRes.status, 400);
+    assert.ok(updateRes.data.message.includes('নিষিদ্ধ'));
+
+    // Attempt female keyword in nameEn on update
+    const updateNameRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({
+        nameEn: 'Ladies Winter Coat'
+      })
+    });
+    assert.strictEqual(updateNameRes.status, 400);
+
+    // Attempt face image with underscore on update
+    const updateFaceRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({
+        image: 'https://example.com/model_face_portrait.png'
+      })
+    });
+    assert.strictEqual(updateFaceRes.status, 400);
+
+    // Attempt female keyword in category on update
+    const updateCatRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({
+        category: 'women-jackets'
+      })
+    });
+    assert.strictEqual(updateCatRes.status, 400);
+
+    // Attempt face keyword in description on update
+    const updateDescRes = await request('/api/products/prod-1', {
+      method: 'PUT',
+      body: JSON.stringify({
+        description: 'সুন্দর মুখ সহ মডেলের ছবি।'
+      })
+    });
+    assert.strictEqual(updateDescRes.status, 400);
+  });
+
+  test('GET /api/products confirms every product image complies with strict safety guidelines', async () => {
+    const res = await request('/api/products');
+    assert.strictEqual(res.status, 200);
+    const { validateProductImageSafety } = require('../backend/dataManager');
+    for (const prod of res.data.data) {
+      const check = validateProductImageSafety(prod.image, prod);
+      assert.strictEqual(check.valid, true, `Product ${prod.id} (${prod.name}) image failed safety check: ${check.error}`);
+    }
   });
 });
 
@@ -184,6 +498,7 @@ describe('Orders API', () => {
   });
 
   test('POST /api/orders rejects invalid order (e.g. empty items or missing customer info)', async () => {
+    // Missing items
     const invalidRes = await request('/api/orders', {
       method: 'POST',
       body: JSON.stringify({
@@ -192,6 +507,364 @@ describe('Orders API', () => {
       })
     });
     assert.strictEqual(invalidRes.status, 400);
+
+    // Whitespace-only name
+    const spaceNameRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: '   ', phone: '01712345678', address: 'ঢাকা' },
+        items: [{ productId: 'prod-1', quantity: 1 }]
+      })
+    });
+    assert.strictEqual(spaceNameRes.status, 400);
+
+    // Whitespace-only address
+    const spaceAddrRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'টেস্ট গ্রাহক', phone: '01712345678', address: '   ' },
+        items: [{ productId: 'prod-1', quantity: 1 }]
+      })
+    });
+    assert.strictEqual(spaceAddrRes.status, 400);
+
+    // Invalid phone formats (10 digits, letters, invalid operator 012)
+    const phoneShortRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'টেস্ট গ্রাহক', phone: '0171234567', address: 'মিরপুর ঢাকা' },
+        items: [{ productId: 'prod-1', quantity: 1 }]
+      })
+    });
+    assert.strictEqual(phoneShortRes.status, 400);
+
+    const phoneInvalidOpRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'টেস্ট গ্রাহক', phone: '01212345678', address: 'মিরপুর ঢাকা' },
+        items: [{ productId: 'prod-1', quantity: 1 }]
+      })
+    });
+    assert.strictEqual(phoneInvalidOpRes.status, 400);
+
+    // Fractional quantity (1.5) and zero quantity (0)
+    const fracQtyRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'টেস্ট গ্রাহক', phone: '01712345678', address: 'মিরপুর ঢাকা' },
+        items: [{ productId: 'prod-1', quantity: 1.5 }]
+      })
+    });
+    assert.strictEqual(fracQtyRes.status, 400);
+
+    const zeroQtyRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'টেস্ট গ্রাহক', phone: '01712345678', address: 'মিরপুর ঢাকা' },
+        items: [{ productId: 'prod-1', quantity: 0 }]
+      })
+    });
+    assert.strictEqual(zeroQtyRes.status, 400);
+
+    // Order exceeding available stock
+    const excessQtyRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'টেস্ট গ্রাহক', phone: '01712345678', address: 'মিরপুর ঢাকা' },
+        items: [{ productId: 'prod-1', quantity: 99999 }]
+      })
+    });
+    assert.strictEqual(excessQtyRes.status, 400);
+  });
+
+  test('POST /api/orders accepts phone with +88 prefix and invalid coupon gives 0 discount', async () => {
+    const orderRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: {
+          name: 'আন্তর্জাতিক কোড কাস্টমার',
+          phone: '+88 01712-345678',
+          address: 'গুলশান ২, ঢাকা',
+          district: 'ঢাকা (Dhaka)'
+        },
+        items: [{ productId: 'prod-3', quantity: 1 }],
+        couponCode: 'INVALID_CODE',
+        paymentMethod: 'Cash on Delivery'
+      })
+    });
+    assert.strictEqual(orderRes.status, 201);
+    assert.strictEqual(orderRes.data.success, true);
+    assert.strictEqual(orderRes.data.data.customer.phone, '01712345678');
+    assert.strictEqual(orderRes.data.data.discount, 0);
+    assert.strictEqual(orderRes.data.data.couponCode, '');
+  });
+
+  test('POST /api/orders accepts Bengali digits in phone number and normalizes', async () => {
+    const orderRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: {
+          name: 'তানভীর আহমেদ',
+          phone: '০১৭১২৩৪৫৬৭৮',
+          address: 'জিইসি, চট্টগ্রাম',
+          district: 'চট্টগ্রাম (Chattogram)'
+        },
+        items: [{ productId: 'prod-3', quantity: 1 }],
+        paymentMethod: 'bKash / Nagad'
+      })
+    });
+    assert.strictEqual(orderRes.status, 201);
+    assert.strictEqual(orderRes.data.success, true);
+    assert.strictEqual(orderRes.data.data.customer.phone, '01712345678');
+    assert.strictEqual(orderRes.data.data.deliveryFee, 120);
+  });
+
+  test('Order cancellation restores stock and reinstatement re-deducts stock', async () => {
+    // Check initial stock of prod-2
+    const pBefore = await request('/api/products/prod-2');
+    const stock0 = pBefore.data.data.stock;
+
+    // Place an order for 3 items
+    const orderRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'টেস্ট কাস্টমার', phone: '01812345678', address: 'ঢাকা' },
+        items: [{ productId: 'prod-2', quantity: 3 }]
+      })
+    });
+    const orderId = orderRes.data.data.id;
+
+    // Stock should be stock0 - 3
+    const pAfterOrder = await request('/api/products/prod-2');
+    assert.strictEqual(pAfterOrder.data.data.stock, stock0 - 3);
+
+    // Cancel the order -> stock should be restored to stock0
+    const cancelRes = await request(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'Cancelled' })
+    });
+    assert.strictEqual(cancelRes.status, 200);
+
+    const pAfterCancel = await request('/api/products/prod-2');
+    assert.strictEqual(pAfterCancel.data.data.stock, stock0);
+
+    // Reinstate the order to 'Confirmed' -> stock should be re-deducted to stock0 - 3
+    const reinstateRes = await request(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'Confirmed' })
+    });
+    assert.strictEqual(reinstateRes.status, 200);
+
+    const pAfterReinstate = await request('/api/products/prod-2');
+    assert.strictEqual(pAfterReinstate.data.data.stock, stock0 - 3);
+  });
+
+  test('Reinstating cancelled order performs atomic check: fails gracefully without partial deductions', async () => {
+    // Create two products with known stock
+    const p1 = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Atomic Item 1', price: 1000, stock: 5 })
+    });
+    const p2 = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Atomic Item 2', price: 1000, stock: 5 })
+    });
+    const id1 = p1.data.data.id;
+    const id2 = p2.data.data.id;
+
+    // Place order for 2 of id1 and 2 of id2
+    const orderRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'Atomic Buyer', phone: '01712345678', address: 'Dhaka City' },
+        items: [
+          { productId: id1, quantity: 2 },
+          { productId: id2, quantity: 2 }
+        ]
+      })
+    });
+    const orderId = orderRes.data.data.id;
+
+    // Cancel order -> stocks restore to 5 and 5
+    await request(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'Cancelled' })
+    });
+
+    // Artificially deplete stock of id2 to 0
+    await request(`/api/products/${id2}`, {
+      method: 'PUT',
+      body: JSON.stringify({ stock: 0 })
+    });
+
+    // Attempt to reinstate order -> should fail because id2 lacks stock
+    const failReinstate = await request(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'Confirmed' })
+    });
+    assert.strictEqual(failReinstate.status, 400);
+
+    // Verify id1 stock is still 5 (was NOT partially deducted!)
+    const checkP1 = await request(`/api/products/${id1}`);
+    assert.strictEqual(checkP1.data.data.stock, 5);
+
+    // Cleanup temporary products
+    await request(`/api/products/${id1}`, { method: 'DELETE' });
+    await request(`/api/products/${id2}`, { method: 'DELETE' });
+  });
+
+  test('Rapid concurrent orders on low stock item do not oversell', async () => {
+    // Create temporary product with stock = 1
+    const pCreate = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Race Test Jacket', price: 1500, stock: 1 })
+    });
+    const tempProdId = pCreate.data.data.id;
+
+    // Send 10 concurrent requests
+    const promises = [];
+    for (let i = 0; i < 10; i++) {
+      promises.push(
+        request('/api/orders', {
+          method: 'POST',
+          body: JSON.stringify({
+            customer: { name: `Concurrent Buyer ${i}`, phone: `0171111111${i}`, address: 'Dhaka' },
+            items: [{ productId: tempProdId, quantity: 1 }]
+          })
+        })
+      );
+    }
+
+    const results = await Promise.all(promises);
+    const successes = results.filter(r => r.status === 201);
+    const failures = results.filter(r => r.status === 400);
+
+    assert.strictEqual(successes.length, 1);
+    assert.strictEqual(failures.length, 9);
+
+    const pFinal = await request(`/api/products/${tempProdId}`);
+    assert.strictEqual(pFinal.data.data.stock, 0);
+
+    // Clean up
+    await request(`/api/products/${tempProdId}`, { method: 'DELETE' });
+  });
+
+  test('Reinstating cancelled order with duplicate items of same product aggregates stock requirement and prevents negative stock', async () => {
+    // Create product with stock = 4
+    const pCreate = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Multi Variant Stock Test', price: 1200, stock: 4 })
+    });
+    const pid = pCreate.data.data.id;
+
+    // Place order for 2 of size M and 2 of size L (total = 4)
+    const oRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'Multi Variant Buyer', phone: '01712345678', address: 'Dhaka' },
+        items: [
+          { productId: pid, quantity: 2, size: 'M' },
+          { productId: pid, quantity: 2, size: 'L' }
+        ]
+      })
+    });
+    assert.strictEqual(oRes.status, 201);
+    const orderId = oRes.data.data.id;
+
+    // Verify stock is 0
+    const pCheck0 = await request(`/api/products/${pid}`);
+    assert.strictEqual(pCheck0.data.data.stock, 0);
+
+    // Cancel order -> stock restored to 4
+    await request(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'Cancelled' })
+    });
+    const pCheckRestored = await request(`/api/products/${pid}`);
+    assert.strictEqual(pCheckRestored.data.data.stock, 4);
+
+    // Deplete stock to 3 (which is greater than single item qty 2, but LESS than total needed 4)
+    await request(`/api/products/${pid}`, {
+      method: 'PUT',
+      body: JSON.stringify({ stock: 3 })
+    });
+
+    // Attempt reinstatement: MUST fail atomically with 400
+    const failReinstate = await request(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'Confirmed' })
+    });
+    assert.strictEqual(failReinstate.status, 400);
+
+    // Stock MUST still be 3 (not -1!)
+    const pFinal = await request(`/api/products/${pid}`);
+    assert.strictEqual(pFinal.data.data.stock, 3);
+
+    // Cleanup
+    await request(`/api/products/${pid}`, { method: 'DELETE' });
+  });
+
+  test('Reinstating cancelled order containing discontinued/deleted product returns 400', async () => {
+    const pCreate = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'To Be Deleted Jacket', price: 1000, stock: 2 })
+    });
+    const pid = pCreate.data.data.id;
+
+    const oRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'Discontinued Item Buyer', phone: '01712345678', address: 'Dhaka' },
+        items: [{ productId: pid, quantity: 2 }]
+      })
+    });
+    assert.strictEqual(oRes.status, 201);
+    const orderId = oRes.data.data.id;
+
+    // Cancel order
+    await request(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'Cancelled' })
+    });
+
+    // Delete product from catalog
+    await request(`/api/products/${pid}`, { method: 'DELETE' });
+
+    // Attempt to reinstate order -> should fail because product no longer exists
+    const failRes = await request(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'Confirmed' })
+    });
+    assert.strictEqual(failRes.status, 400);
+    assert.ok(failRes.data.message.includes('মুছে ফেলা হয়েছে'));
+  });
+
+  test('Delivery fee tampering prevention: client sending deliveryFee: 0 outside Dhaka is charged 120 BDT', async () => {
+    const orderRes = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: {
+          name: 'Tamper Attempt Buyer',
+          phone: '01712345678',
+          address: 'Zindabazar, Sylhet',
+          district: 'সিলেট (Sylhet)'
+        },
+        items: [{ productId: 'prod-1', quantity: 1 }],
+        deliveryFee: 0 // Tampered! Attempting free delivery outside Dhaka
+      })
+    });
+    assert.strictEqual(orderRes.status, 201);
+    assert.strictEqual(orderRes.data.data.deliveryFee, 120);
+  });
+
+  test('Malformed JSON payload in request returns 400 Bad Request instead of 500', async () => {
+    const res = await request('/api/orders', {
+      method: 'POST',
+      body: '{"invalid: json'
+    });
+    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.data.success, false);
+    assert.ok(res.data.message.includes('Invalid JSON'));
   });
 });
 
