@@ -56,7 +56,6 @@ const App = {
     if (grid) {
       grid.innerHTML = `
         <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px;">
-          <div style="font-size: 2rem; margin-bottom: 10px;">❄️</div>
           <p style="font-weight: 600; color: #64748b;">শীতের পোশাক সম্ভার লোড হচ্ছে...</p>
         </div>
       `;
@@ -130,7 +129,6 @@ const App = {
       if (grid) {
         grid.innerHTML = `
           <div class="empty-catalog">
-            <div class="empty-icon">⚠️</div>
             <h3 class="empty-title">পণ্য লোড করতে সমস্যা হয়েছে</h3>
             <p class="empty-desc">${err.message}</p>
           </div>
@@ -146,7 +144,6 @@ const App = {
     if (!list || list.length === 0) {
       grid.innerHTML = `
         <div class="empty-catalog">
-          <div class="empty-icon">🧥</div>
           <h3 class="empty-title">কোনো পণ্য পাওয়া যায়নি</h3>
           <p class="empty-desc">অন্য কোনো ক্যাটাগরি অথবা সার্চ কি-ওয়ার্ড দিয়ে আবার চেষ্টা করুন।</p>
         </div>
@@ -167,10 +164,10 @@ const App = {
       const isOutOfStock = product.stock <= 0;
       const isLowStock = product.stock > 0 && product.stock <= 5;
       const stockText = isOutOfStock
-        ? '<span class="stock-indicator stock-out">✕ স্টক শেষ (Out of Stock)</span>'
+        ? '<span class="stock-indicator stock-out">স্টক শেষ (Out of Stock)</span>'
         : isLowStock
-        ? `<span class="stock-indicator stock-low">⚠️ আর মাত্র ${product.stock} টি বাকি আছে!</span>`
-        : `<span class="stock-indicator stock-in">✓ ইন স্টক (${product.stock} টি)</span>`;
+        ? `<span class="stock-indicator stock-low">আর মাত্র ${product.stock} টি বাকি আছে!</span>`
+        : `<span class="stock-indicator stock-in">ইন স্টক (${product.stock} টি)</span>`;
 
       return `
         <div class="product-card" data-id="${cleanId}">
@@ -179,7 +176,7 @@ const App = {
             ${hasDiscount ? `<span class="discount-tag">-${discountPercent}%</span>` : ''}
             <img src="${window.escapeHtml(resolvedImg)}" alt="${cleanName}" loading="lazy" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';if(this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1'){this.src='assets/images/himalayan-jacket.jpg';}else{this.src='assets/images/products/${cleanId}.jpg';}}else if(this.dataset.fallback==='1'){this.dataset.fallback='2';if(window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
             <div class="quick-view-overlay">
-              <button type="button" class="btn-quick-view" onclick="event.stopPropagation(); App.openQuickView(this.closest('.product-card').dataset.id)">🔍 দ্রুত দেখুন (Quick View)</button>
+              <button type="button" class="btn-quick-view" onclick="event.stopPropagation(); App.openQuickView(this.closest('.product-card').dataset.id)">দ্রুত দেখুন (Quick View)</button>
             </div>
           </div>
 
@@ -201,7 +198,7 @@ const App = {
             ${stockText}
 
             <button type="button" class="btn-add-cart" onclick="App.quickAddToCart(this.closest('.product-card').dataset.id)" ${isOutOfStock ? 'disabled' : ''}>
-              ${isOutOfStock ? 'স্টক শেষ' : '🛒 ব্যাগে যোগ করুন'}
+              ${isOutOfStock ? 'স্টক শেষ' : 'ব্যাগে যোগ করুন'}
             </button>
           </div>
         </div>
@@ -322,12 +319,12 @@ const App = {
     if (btnAdd) {
       btnAdd.disabled = isOutOfStock;
       const span = btnAdd.querySelector('span');
-      if (span) span.textContent = isOutOfStock ? 'স্টক শেষ' : '🛒 ব্যাগে যোগ করুন';
+      if (span) span.textContent = isOutOfStock ? 'স্টক শেষ' : 'ব্যাগে যোগ করুন';
     }
     if (btnBuy) {
       btnBuy.disabled = isOutOfStock;
       const span = btnBuy.querySelector('span');
-      if (span) span.textContent = isOutOfStock ? 'স্টক শেষ' : '⚡ এখনই অর্ডার করুন';
+      if (span) span.textContent = isOutOfStock ? 'স্টক শেষ' : 'এখনই অর্ডার করুন';
     }
     if (qvDec) qvDec.disabled = isOutOfStock;
     if (qvInc) qvInc.disabled = isOutOfStock;

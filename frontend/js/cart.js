@@ -233,7 +233,7 @@ const Cart = {
         try {
           this.applyCoupon(input.value);
           input.value = '';
-          if (window.showToast) window.showToast('🎉 কুপন কোড সফলভাবে যোগ করা হয়েছে!', 'success');
+          if (window.showToast) window.showToast('কুপন কোড সফলভাবে যোগ করা হয়েছে!', 'success');
         } catch (err) {
           if (window.showToast) window.showToast(err.message, 'error');
         }
@@ -283,7 +283,6 @@ const Cart = {
       if (summary.items.length === 0) {
         itemsContainer.innerHTML = `
           <div class="cart-empty-view">
-            <div class="icon">🛍️</div>
             <h3>আপনার ব্যাগ খালি</h3>
             <p>আপনার পছন্দের শীতের পোশাক নির্বাচন করুন এবং ব্যাগে যুক্ত করুন।</p>
           </div>
@@ -329,8 +328,8 @@ const Cart = {
         couponInputBox.style.display = 'none';
         couponAppliedContainer.style.display = 'flex';
         couponAppliedContainer.innerHTML = `
-          <span>🏷️ কুপন: <strong>${summary.coupon}</strong> (৳${summary.discount.toLocaleString('bn-BD')} ছাড়)</span>
-          <span class="btn-remove-coupon" onclick="Cart.removeCoupon()" title="কুপন মুছুন">✕ বাতিল</span>
+          <span>কুপন: <strong>${summary.coupon}</strong> (৳${summary.discount.toLocaleString('bn-BD')} ছাড়)</span>
+          <span class="btn-remove-coupon" onclick="Cart.removeCoupon()" title="কুপন মুছুন">বাতিল</span>
         `;
       } else {
         couponInputBox.style.display = 'flex';

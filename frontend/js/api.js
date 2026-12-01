@@ -459,8 +459,7 @@ window.showToast = function(message, type = "info") {
   toast.className = "toast toast-" + type;
   toast.style.cssText = "background:" + (type === "error" ? "#ef4444" : type === "success" ? "#10b981" : "#1e293b") + ";color:#ffffff;padding:12px 20px;border-radius:10px;font-size:0.95rem;box-shadow:0 10px 25px rgba(0,0,0,0.2);display:flex;align-items:center;gap:10px;animation:slideInUp 0.3s ease;pointer-events:auto;font-family:sans-serif;max-width:380px;";
   
-  const icon = type === "error" ? "❌" : type === "success" ? "✅" : "ℹ️";
-  toast.innerHTML = "<span>" + icon + "</span><span>" + window.escapeHtml(message) + "</span>";
+  toast.textContent = message;
 
   container.appendChild(toast);
 

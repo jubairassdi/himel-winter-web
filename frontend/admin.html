@@ -19,7 +19,7 @@
   <header class="admin-header">
     <div class="container admin-nav">
       <div class="admin-brand">
-        <div class="brand-icon">⚙️</div>
+        <div class="brand-icon">H</div>
         <div>
           <span style="font-weight:800; color:#0f172a;">HIMEL</span> 
           <span style="color:#0284c7; font-weight:800;">ADMIN</span>
@@ -29,7 +29,7 @@
 
       <div class="admin-nav-actions">
         <a href="index.html" class="btn-back-store">
-          <span>🛍️ কাস্টমার স্টোরে ফিরে যান</span>
+          <span>কাস্টমার স্টোরে ফিরে যান</span>
         </a>
       </div>
     </div>
@@ -51,7 +51,7 @@
 
       <!-- Total Orders -->
       <div class="stat-card">
-        <div class="stat-icon orders">📦</div>
+        <div class="stat-icon orders" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></div>
         <div class="stat-info">
           <span class="stat-label">মোট গ্রাহক অর্ডার</span>
           <span id="statTotalOrders" class="stat-value">০</span>
@@ -61,7 +61,7 @@
 
       <!-- Pending Orders -->
       <div class="stat-card">
-        <div class="stat-icon pending">⏳</div>
+        <div class="stat-icon pending" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
         <div class="stat-info">
           <span class="stat-label">পেন্ডিং অর্ডার (অপেক্ষমাণ)</span>
           <span id="statPendingOrders" class="stat-value" style="color:#d97706;">০</span>
@@ -71,7 +71,7 @@
 
       <!-- Total Products -->
       <div class="stat-card">
-        <div class="stat-icon products">🧥</div>
+        <div class="stat-icon products" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></div>
         <div class="stat-info">
           <span class="stat-label">মোট শীতবস্ত্র পণ্য</span>
           <span id="statTotalProducts" class="stat-value">০</span>
@@ -83,11 +83,11 @@
     <!-- Admin Navigation Tabs -->
     <div class="admin-tabs-nav">
       <button id="tabBtnOrders" class="tab-btn active">
-        <span>📦 গ্রাহক অর্ডার তালিকা</span>
+        <span>গ্রাহক অর্ডার তালিকা</span>
         <span id="orderTabBadge" class="tab-badge">0</span>
       </button>
       <button id="tabBtnProducts" class="tab-btn">
-        <span>🧥 পোশাক ও স্টক ম্যানেজমেন্ট</span>
+        <span>পোশাক ও স্টক ম্যানেজমেন্ট</span>
         <span id="productTabBadge" class="tab-badge">0</span>
       </button>
     </div>
@@ -105,7 +105,7 @@
         </div>
         <div>
           <button class="btn-back-store" onclick="Admin.loadOrders()">
-            <span>🔄 রিফ্রেশ অর্ডার তালিকা</span>
+            <span>রিফ্রেশ অর্ডার তালিকা</span>
           </button>
         </div>
       </div>
@@ -179,7 +179,6 @@
   <div id="productModal" class="checkout-modal-container" role="dialog" aria-modal="true" style="max-width: 650px;">
     <div class="modal-header">
       <div class="modal-title">
-        <span>🧥</span>
         <span id="productModalTitle">নতুন শীতকালীন পোশাক যোগ করুন</span>
       </div>
       <button id="closeProductModalBtn" class="btn-close-drawer">✕</button>
@@ -241,7 +240,7 @@
         <div class="form-group form-group-full">
           <label class="form-label" for="prodImage">ছবির ওয়েব লিংক বা লোকাল পাথ (Image URL / Path)</label>
           <input type="text" id="prodImage" class="form-input" placeholder="assets/images/products/prod-1.jpg বা URL">
-          <small class="form-hint" style="color: #64748b; font-size: 0.8rem; display: block; margin-top: 5px;">⚠️ ছবির নীতিমালা: কোনো মহিলা বা মানুষের মুখের ছবি গ্রহণযোগ্য নয়। শুধুমাত্র ফ্ল্যাট-লে, হ্যাঙ্গার বা হেডলেস প্রডাক্ট ইমেজ ব্যবহার করুন।</small>
+          <small class="form-hint" style="color: #64748b; font-size: 0.8rem; display: block; margin-top: 5px;">ছবির নীতিমালা: কোনো মহিলা বা মানুষের মুখের ছবি গ্রহণযোগ্য নয়। শুধুমাত্র ফ্ল্যাট-লে, হ্যাঙ্গার বা হেডলেস প্রডাক্ট ইমেজ ব্যবহার করুন।</small>
         </div>
 
         <div class="form-group form-group-full">
@@ -253,7 +252,7 @@
       <div class="modal-footer" style="padding-left:0; padding-right:0;">
         <button type="button" class="btn-back-store" onclick="Admin.closeModal()">বাতিল</button>
         <button type="submit" class="btn-confirm-order">
-          <span>পোশাকটি সংরক্ষণ করুন ➔</span>
+          <span>পোশাকটি সংরক্ষণ করুন</span>
         </button>
       </div>
     </form>
@@ -263,7 +262,6 @@
   <div id="invoiceModal" class="checkout-modal-container" role="dialog" aria-modal="true" style="max-width: 620px;">
     <div class="modal-header">
       <div class="modal-title">
-        <span>📄</span>
         <span>অর্ডার ইনভয়েস ও ক্যাশ মেমো</span>
       </div>
       <button id="closeInvoiceModalBtn" class="btn-close-drawer">✕</button>
@@ -276,7 +274,7 @@
     <div class="modal-footer">
       <button type="button" class="btn-back-store" onclick="Admin.closeModal()">বন্ধ করুন</button>
       <button type="button" id="btnPrintInvoice" class="btn-confirm-order" style="background:#0284c7;">
-        <span>🖨️ প্রিন্ট করুন (Print Invoice)</span>
+        <span>প্রিন্ট করুন (Print Invoice)</span>
       </button>
     </div>
   </div>

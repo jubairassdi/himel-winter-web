@@ -85,10 +85,10 @@ app.use((err, req, res, next) => {
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`=================================================`);
-    console.log(`❄️  শীতকালীন পোশাক শপ (Winter Clothing Store)`);
-    console.log(`🚀 সার্ভার চালু হয়েছে: http://localhost:${PORT}`);
-    console.log(`🛍️  কাস্টমার স্টোর:    http://localhost:${PORT}`);
-    console.log(`⚙️  এডমিন প্যানেল:     http://localhost:${PORT}/admin.html`);
+    console.log(`শীতকালীন পোশাক শপ (Winter Clothing Store)`);
+    console.log(`সার্ভার চালু হয়েছে: http://localhost:${PORT}`);
+    console.log(`কাস্টমার স্টোর:    http://localhost:${PORT}`);
+    console.log(`এডমিন প্যানেল:     http://localhost:${PORT}/admin.html`);
     console.log(`=================================================`);
   });
 }

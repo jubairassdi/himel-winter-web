@@ -223,7 +223,7 @@ const Checkout = {
       this.isSubmitting = true;
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerHTML = 'অর্ডার প্রসেস হচ্ছে... ⏳';
+        submitBtn.innerHTML = 'অর্ডার প্রসেস হচ্ছে...';
       }
 
       const response = await Api.createOrder(orderPayload);
@@ -254,7 +254,7 @@ const Checkout = {
       this.isSubmitting = false;
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.innerHTML = 'অর্ডার নিশ্চিত করুন (Confirm Order) ➔';
+        submitBtn.innerHTML = 'অর্ডার নিশ্চিত করুন (Confirm Order)';
       }
     }
   },
@@ -320,7 +320,7 @@ const Checkout = {
     document.body.style.overflow = 'hidden';
 
     if (window.showToast) {
-      window.showToast('🎉 আপনার অর্ডার সফলভাবে সম্পন্ন হয়েছে!', 'success');
+      window.showToast('আপনার অর্ডার সফলভাবে সম্পন্ন হয়েছে!', 'success');
     }
   },
 

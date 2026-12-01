@@ -41,7 +41,7 @@ const Admin = {
       const sub = document.getElementById('statProductsSub');
       if (sub) {
         if (this.stats.lowStockCount > 0) {
-          sub.textContent = `⚠️ ${this.stats.lowStockCount} টি পণ্যের স্টক কম!`;
+          sub.textContent = `${this.stats.lowStockCount} টি পণ্যের স্টক কম!`;
           sub.style.color = '#ef4444';
         } else {
           sub.textContent = 'সব ক্যাটাগরি মিলিয়ে';
@@ -110,7 +110,7 @@ const Admin = {
           </td>
           <td>
             <strong>${cleanName}</strong><br>
-            ${cleanPhone ? `<a href="tel:${cleanPhone}" style="color:#0284c7; font-size:0.85rem;">📞 ${cleanPhone}</a><br>` : ''}
+            ${cleanPhone ? `<a href="tel:${cleanPhone}" style="color:#0284c7; font-size:0.85rem;">${cleanPhone}</a><br>` : ''}
             <span style="font-size:0.78rem; color:#64748b;">${cleanAddr}${cleanDistrict ? ', ' + cleanDistrict : ''}</span>
           </td>
           <td style="font-size:0.85rem; line-height:1.4;">${itemsText}</td>
@@ -120,16 +120,16 @@ const Admin = {
           </td>
           <td>
             <select class="status-select" data-order-id="${cleanId}" onchange="Admin.changeOrderStatus(this.dataset.orderId, this.value)">
-              <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>⏳ Pending</option>
-              <option value="Confirmed" ${order.status === 'Confirmed' ? 'selected' : ''}>✓ Confirmed</option>
-              <option value="Processing" ${order.status === 'Processing' ? 'selected' : ''}>⚙️ Processing</option>
-              <option value="Shipped" ${order.status === 'Shipped' ? 'selected' : ''}>🚚 Shipped</option>
-              <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>🎉 Delivered</option>
-              <option value="Cancelled" ${order.status === 'Cancelled' ? 'selected' : ''}>✕ Cancelled</option>
+              <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
+              <option value="Confirmed" ${order.status === 'Confirmed' ? 'selected' : ''}>Confirmed</option>
+              <option value="Processing" ${order.status === 'Processing' ? 'selected' : ''}>Processing</option>
+              <option value="Shipped" ${order.status === 'Shipped' ? 'selected' : ''}>Shipped</option>
+              <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+              <option value="Cancelled" ${order.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
             </select>
           </td>
           <td>
-            <button type="button" class="btn-icon-action view" data-order-id="${cleanId}" onclick="Admin.viewOrderInvoice(this.dataset.orderId)" title="ইনভয়েস দেখুন ও প্রিন্ট করুন">📄</button>
+            <button type="button" class="btn-icon-action view" data-order-id="${cleanId}" onclick="Admin.viewOrderInvoice(this.dataset.orderId)" title="ইনভয়েস দেখুন ও প্রিন্ট করুন" aria-label="ইনভয়েস দেখুন"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
           </td>
         </tr>
       `;
@@ -175,7 +175,7 @@ const Admin = {
 
       content.innerHTML = `
         <div style="text-align:center; margin-bottom:20px; border-bottom:2px dashed #cbd5e1; padding-bottom:15px;">
-          <h2 style="font-size:1.4rem; color:#0f172a; margin-bottom:4px;">❄️ হিমেল উইন্টার স্টোর (HIMEL)</h2>
+          <h2 style="font-size:1.4rem; color:#0f172a; margin-bottom:4px;">হিমেল উইন্টার স্টোর (HIMEL)</h2>
           <p style="font-size:0.85rem; color:#64748b;">শীতকালীন পোশাক সম্ভার | গ্রাহক ক্যাশ মেমো / ইনভয়েস</p>
           <div style="display:inline-block; margin-top:8px; padding:4px 12px; background:#e0f2fe; color:#0369a1; border-radius:999px; font-weight:700; font-size:0.85rem;">
             অর্ডার নং: ${cleanId}
@@ -324,7 +324,7 @@ const Admin = {
           </td>
           <td>
             <span style="font-weight:700; ${isLow ? 'color:#ef4444;' : 'color:#10b981;'}">
-              ${product.stock} টি ${isLow ? '⚠️' : ''}
+              ${product.stock} টি${isLow ? ' (কম)' : ''}
             </span>
           </td>
           <td>
@@ -334,8 +334,8 @@ const Admin = {
           </td>
           <td>
             <div class="table-actions">
-              <button type="button" class="btn-icon-action" onclick="Admin.openEditProductModal(this.closest('tr').dataset.productId)" title="সম্পাদনা করুন">✏️</button>
-              <button type="button" class="btn-icon-action delete" onclick="Admin.confirmDeleteProduct(this.closest('tr').dataset.productId)" title="ডিলিট করুন">🗑️</button>
+              <button type="button" class="btn-icon-action" onclick="Admin.openEditProductModal(this.closest('tr').dataset.productId)" title="সম্পাদনা করুন" aria-label="সম্পাদনা করুন"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+              <button type="button" class="btn-icon-action delete" onclick="Admin.confirmDeleteProduct(this.closest('tr').dataset.productId)" title="ডিলিট করুন" aria-label="ডিলিট করুন"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
             </div>
           </td>
         </tr>
