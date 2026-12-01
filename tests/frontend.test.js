@@ -344,5 +344,144 @@ describe('Frontend Delivery and Static Assets', () => {
     const html = await res.text();
     assert.ok(html.includes('ছবির নীতিমালা'));
     assert.ok(html.includes('মহিলা'));
+    assert.ok(html.includes('href="https://fonts.gstatic.com" crossorigin'));
+    assert.ok(html.includes('Admin.loadStats()'));
+  });
+
+  test('Toast notifications: showToast adds .show class and cart.css defines @keyframes slideInUp', async () => {
+    const cssRes = await fetch(`${baseUrl}/css/cart.css`);
+    const cssText = await cssRes.text();
+    assert.ok(cssText.includes('@keyframes slideInUp'));
+
+    const apiRes = await fetch(`${baseUrl}/js/api.js`);
+    const apiCode = await apiRes.text();
+    const appended = [];
+    const sandbox = {
+      window: {},
+      document: {
+        getElementById: (id) => id === 'toastContainer' ? { appendChild: (el) => appended.push(el) } : null,
+        createElement: () => ({ className: '', style: {}, textContent: '' })
+      },
+      setTimeout: () => {}
+    };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    vm.runInContext(apiCode, sandbox);
+
+    sandbox.window.showToast('টেস্ট বার্তা', 'success');
+    assert.strictEqual(appended.length, 1);
+    assert.ok(appended[0].className.includes('show'), 'Toast must include .show class so opacity is 1');
+  });
+
+  test('Api._fetchJson rejects HTML SPA fallback with isStaticFallback instead of JSON SyntaxError', async () => {
+    const apiRes = await fetch(`${baseUrl}/js/api.js`);
+    const apiCode = await apiRes.text();
+    const sandbox = {
+      window: {},
+      fetch: async () => ({
+        ok: true,
+        headers: { get: () => 'text/html; charset=utf-8' },
+        json: async () => { throw new SyntaxError('Unexpected token <'); }
+      }),
+      URLSearchParams
+    };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    vm.runInContext(apiCode, sandbox);
+
+    await assert.rejects(
+      () => sandbox.window.Api.getProducts(),
+      (err) => err.isStaticFallback === true && !(err instanceof SyntaxError)
+    );
+  });
+
+  test('Cart.syncWithProducts updates stale price/stock and drops out-of-stock items; onerror uses dataset.productId', async () => {
+    const apiRes = await fetch(`${baseUrl}/js/api.js`);
+    const apiCode = await apiRes.text();
+    const cartRes = await fetch(`${baseUrl}/js/cart.js`);
+    const cartCode = await cartRes.text();
+
+    assert.ok(!cartCode.includes("item.productId==='prod-1'"), 'Inline onerror must not reference out-of-scope item');
+    assert.ok(cartCode.includes("this.dataset.productId==='prod-1'"));
+
+    const localStorageMock = {
+      data: {},
+      getItem(k) { return this.data[k] || null; },
+      setItem(k, v) { this.data[k] = String(v); }
+    };
+    const sandbox = {
+      window: { addEventListener: () => {}, dispatchEvent: () => {} },
+      CustomEvent: function(type, detail) { this.type = type; this.detail = detail; },
+      localStorage: localStorageMock,
+      document: { getElementById: () => null, querySelectorAll: () => [], body: { style: {} } }
+    };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    sandbox.window.window = sandbox.window;
+    vm.runInContext(apiCode, sandbox);
+    vm.runInContext(cartCode, sandbox);
+
+    sandbox.window.Cart.addItem({ id: 'prod-1', name: 'Old Jacket', price: 2000, stock: 5 }, 3);
+    sandbox.window.Cart.addItem({ id: 'prod-2', name: 'Hoodie', price: 1200, stock: 2 }, 1);
+
+    // Sync with updated catalog: prod-1 price dropped & stock reduced to 2, prod-2 out of stock
+    sandbox.window.Cart.syncWithProducts([
+      { id: 'prod-1', name: 'New Jacket', price: 2000, salePrice: 1500, stock: 2, image: 'assets/images/himalayan-jacket.jpg' },
+      { id: 'prod-2', name: 'Hoodie', price: 1200, stock: 0, image: 'assets/images/products/prod-2.jpg' }
+    ]);
+
+    const summary = sandbox.window.Cart.getSummary();
+    assert.strictEqual(summary.items.length, 1);
+    assert.strictEqual(summary.items[0].productId, 'prod-1');
+    assert.strictEqual(summary.items[0].price, 1500);
+    assert.strictEqual(summary.items[0].quantity, 2);
+  });
+
+  test('Checkout.openModal syncs district dropdown to Cart.deliveryArea without overwriting dhaka to outside', async () => {
+    const checkoutRes = await fetch(`${baseUrl}/js/checkout.js`);
+    const checkoutCode = await checkoutRes.text();
+
+    const districtEl = { value: 'অন্যান্য জেলা (Other District)' };
+    let setAreaCalled = false;
+    const sandbox = {
+      window: {
+        addEventListener: () => {},
+        escapeHtml: (s) => String(s ?? ''),
+        Cart: {
+          deliveryArea: 'dhaka',
+          getSummary: () => ({ items: [{ name: 'Jacket', size: 'L', color: 'Black', quantity: 1, price: 1000 }], discount: 0, deliveryArea: 'dhaka', deliveryFee: 60, total: 1060 }),
+          setDeliveryArea: () => { setAreaCalled = true; }
+        }
+      },
+      Cart: null,
+      document: {
+        getElementById: (id) => {
+          if (id === 'custDistrict') return districtEl;
+          return { classList: { add: () => {} }, style: {} };
+        },
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        body: { style: {} }
+      }
+    };
+    sandbox.Cart = sandbox.window.Cart;
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    sandbox.window.window = sandbox.window;
+    vm.runInContext(checkoutCode, sandbox);
+
+    sandbox.window.Checkout.openModal();
+    assert.strictEqual(setAreaCalled, false, 'Must not overwrite Cart.deliveryArea');
+    assert.strictEqual(districtEl.value, 'ঢাকা (Dhaka)');
+  });
+
+  test('CSS .badge-best-seller exists and index.html hero has no inline onerror', async () => {
+    const cssRes = await fetch(`${baseUrl}/css/style.css`);
+    const cssText = await cssRes.text();
+    assert.ok(cssText.includes('.badge-best-seller'));
+
+    const htmlRes = await fetch(`${baseUrl}/`);
+    const htmlText = await htmlRes.text();
+    assert.ok(!htmlText.includes("this.dataset.fb='1'"), 'Hero image must not have duplicate inline onerror');
   });
 });

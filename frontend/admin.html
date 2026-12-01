@@ -6,7 +6,7 @@
   <title>এডমিন ড্যাশবোর্ড - HIMEL উইন্টার পরিচালনা</title>
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="css/style.css">
@@ -84,11 +84,11 @@
     <div class="admin-tabs-nav">
       <button id="tabBtnOrders" class="tab-btn active">
         <span>গ্রাহক অর্ডার তালিকা</span>
-        <span id="orderTabBadge" class="tab-badge">0</span>
+        <span id="orderTabBadge" class="tab-badge">০</span>
       </button>
       <button id="tabBtnProducts" class="tab-btn">
         <span>পোশাক ও স্টক ম্যানেজমেন্ট</span>
-        <span id="productTabBadge" class="tab-badge">0</span>
+        <span id="productTabBadge" class="tab-badge">০</span>
       </button>
     </div>
 
@@ -104,7 +104,7 @@
           >
         </div>
         <div>
-          <button class="btn-back-store" onclick="Admin.loadOrders()">
+          <button class="btn-back-store" onclick="Admin.loadOrders(); Admin.loadStats();">
             <span>রিফ্রেশ অর্ডার তালিকা</span>
           </button>
         </div>

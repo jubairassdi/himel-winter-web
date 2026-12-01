@@ -11,9 +11,9 @@ const Admin = {
 
   async init() {
     this.bindEvents();
-    await this.loadStats();
     await this.loadOrders();
     await this.loadProducts();
+    await this.loadStats();
   },
 
   async loadStats() {
@@ -23,6 +23,17 @@ const Admin = {
       this.renderStats();
     } catch (err) {
       console.error('Failed to load stats:', err);
+      if (err && (err.isStaticFallback || err.name === 'TypeError' || window.location.protocol === 'file:')) {
+        const activeOrders = (this.orders || []).filter(o => o.status !== 'Cancelled');
+        this.stats = {
+          totalRevenue: activeOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0),
+          totalOrders: (this.orders || []).length,
+          pendingOrders: (this.orders || []).filter(o => o.status === 'Pending').length,
+          totalProducts: (this.products || []).length,
+          lowStockCount: (this.products || []).filter(p => typeof p.stock === 'number' && p.stock <= 5).length
+        };
+        this.renderStats();
+      }
     }
   },
 
@@ -51,10 +62,42 @@ const Admin = {
     }
 
     const orderTabBadge = document.getElementById('orderTabBadge');
-    if (orderTabBadge) orderTabBadge.textContent = this.stats.totalOrders;
+    if (orderTabBadge) orderTabBadge.textContent = (this.stats.totalOrders || 0).toLocaleString('bn-BD');
 
     const productTabBadge = document.getElementById('productTabBadge');
-    if (productTabBadge) productTabBadge.textContent = this.stats.totalProducts;
+    if (productTabBadge) productTabBadge.textContent = (this.stats.totalProducts || 0).toLocaleString('bn-BD');
+  },
+
+  getFilteredOrders() {
+    const searchEl = document.getElementById('searchOrdersInput');
+    const raw = searchEl ? searchEl.value.toLowerCase().trim() : '';
+    if (!raw) return this.orders;
+    const normalized = window.normalizeBanglaDigits ? window.normalizeBanglaDigits(raw) : raw;
+    return this.orders.filter(o => {
+      if (!o) return false;
+      const cust = o.customer || {};
+      return (
+        (o.id && o.id.toLowerCase().includes(raw)) ||
+        (cust.name && cust.name.toLowerCase().includes(raw)) ||
+        (cust.phone && (cust.phone.includes(raw) || cust.phone.includes(normalized))) ||
+        (cust.district && cust.district.toLowerCase().includes(raw)) ||
+        (cust.address && cust.address.toLowerCase().includes(raw)) ||
+        (o.status && o.status.toLowerCase().includes(raw))
+      );
+    });
+  },
+
+  getFilteredProducts() {
+    const searchEl = document.getElementById('searchProductsInput');
+    const query = searchEl ? searchEl.value.toLowerCase().trim() : '';
+    if (!query) return this.products;
+    return this.products.filter(p =>
+      (p.id && p.id.toLowerCase().includes(query)) ||
+      (p.name && p.name.toLowerCase().includes(query)) ||
+      (p.nameEn && p.nameEn.toLowerCase().includes(query)) ||
+      (p.category && p.category.toLowerCase().includes(query)) ||
+      (p.badge && p.badge.toLowerCase().includes(query))
+    );
   },
 
   async loadOrders() {
@@ -66,8 +109,18 @@ const Admin = {
     try {
       const res = await Api.getOrders();
       this.orders = res.data || [];
-      this.renderOrders(this.orders);
+      this.renderOrders(this.getFilteredOrders());
     } catch (err) {
+      if (err && (err.isStaticFallback || err.name === 'TypeError' || window.location.protocol === 'file:')) {
+        try {
+          const offlineOrders = JSON.parse(localStorage.getItem('himel_winter_offline_orders') || '[]');
+          this.orders = Array.isArray(offlineOrders) ? offlineOrders : [];
+        } catch (storageErr) {
+          this.orders = [];
+        }
+        this.renderOrders(this.getFilteredOrders());
+        return;
+      }
       if (tbody) {
         tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#ef4444; padding:30px;">অর্ডার লোড করা যায়নি: ${window.escapeHtml(err.message)}</td></tr>`;
       }
@@ -258,11 +311,11 @@ const Admin = {
     try {
       const res = await Api.getProducts();
       this.products = res.data || [];
-      this.renderProducts(this.products);
+      this.renderProducts(this.getFilteredProducts());
     } catch (err) {
       if (window.fallbackProducts && window.fallbackProducts.length) {
         this.products = [...window.fallbackProducts];
-        this.renderProducts(this.products);
+        this.renderProducts(this.getFilteredProducts());
         return;
       }
       if (tbody) {
@@ -369,9 +422,9 @@ const Admin = {
     document.getElementById('prodName').value = product.name || '';
     document.getElementById('prodNameEn').value = product.nameEn || '';
     document.getElementById('prodCategory').value = product.category || 'jackets';
-    document.getElementById('prodPrice').value = product.price || '';
-    document.getElementById('prodSalePrice').value = product.salePrice || '';
-    document.getElementById('prodStock').value = product.stock || 0;
+    document.getElementById('prodPrice').value = product.price ?? '';
+    document.getElementById('prodSalePrice').value = product.salePrice ?? '';
+    document.getElementById('prodStock').value = product.stock ?? 0;
     document.getElementById('prodSizes').value = (product.sizes || []).join(', ');
     document.getElementById('prodColors').value = (product.colors || []).join(', ');
     document.getElementById('prodImage').value = product.image || '';
@@ -529,38 +582,16 @@ const Admin = {
     // Search inside orders
     const searchOrders = document.getElementById('searchOrdersInput');
     if (searchOrders) {
-      searchOrders.addEventListener('input', (e) => {
-        const raw = e.target.value.toLowerCase().trim();
-        const normalized = window.normalizeBanglaDigits ? window.normalizeBanglaDigits(raw) : raw;
-        const filtered = this.orders.filter(o => {
-          if (!o) return false;
-          const cust = o.customer || {};
-          return (
-            (o.id && o.id.toLowerCase().includes(raw)) ||
-            (cust.name && cust.name.toLowerCase().includes(raw)) ||
-            (cust.phone && (cust.phone.includes(raw) || cust.phone.includes(normalized))) ||
-            (cust.district && cust.district.toLowerCase().includes(raw)) ||
-            (cust.address && cust.address.toLowerCase().includes(raw)) ||
-            (o.status && o.status.toLowerCase().includes(raw))
-          );
-        });
-        this.renderOrders(filtered);
+      searchOrders.addEventListener('input', () => {
+        this.renderOrders(this.getFilteredOrders());
       });
     }
 
     // Search inside products
     const searchProducts = document.getElementById('searchProductsInput');
     if (searchProducts) {
-      searchProducts.addEventListener('input', (e) => {
-        const query = e.target.value.toLowerCase().trim();
-        const filtered = this.products.filter(p => 
-          (p.id && p.id.toLowerCase().includes(query)) ||
-          (p.name && p.name.toLowerCase().includes(query)) ||
-          (p.nameEn && p.nameEn.toLowerCase().includes(query)) ||
-          (p.category && p.category.toLowerCase().includes(query)) ||
-          (p.badge && p.badge.toLowerCase().includes(query))
-        );
-        this.renderProducts(filtered);
+      searchProducts.addEventListener('input', () => {
+        this.renderProducts(this.getFilteredProducts());
       });
     }
 

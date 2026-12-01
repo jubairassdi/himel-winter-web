@@ -129,6 +129,80 @@ const Cart = {
     this.render();
   },
 
+  syncWithProducts(productsList) {
+    if (!Array.isArray(productsList) || productsList.length === 0 || this.items.length === 0) return;
+
+    const productMap = new Map();
+    for (const p of productsList) {
+      if (p && p.id) productMap.set(p.id, p);
+    }
+
+    let changed = false;
+    const updatedItems = [];
+    const usedQtyByProduct = {};
+
+    for (const item of this.items) {
+      const fresh = productMap.get(item.productId);
+      if (!fresh) {
+        updatedItems.push(item);
+        continue;
+      }
+
+      const freshPrice = window.getEffectivePrice
+        ? window.getEffectivePrice(fresh)
+        : (typeof fresh.salePrice === 'number' ? fresh.salePrice : fresh.price);
+      const freshStock = typeof fresh.stock === 'number' ? fresh.stock : item.stock;
+
+      if (typeof freshStock === 'number' && freshStock <= 0) {
+        changed = true;
+        continue;
+      }
+
+      let targetQty = item.quantity;
+      if (typeof freshStock === 'number') {
+        const alreadyUsed = usedQtyByProduct[item.productId] || 0;
+        const remaining = Math.max(0, freshStock - alreadyUsed);
+        if (remaining <= 0) {
+          changed = true;
+          continue;
+        }
+        if (targetQty > remaining) {
+          targetQty = remaining;
+          changed = true;
+        }
+        usedQtyByProduct[item.productId] = alreadyUsed + targetQty;
+      }
+
+      if (
+        item.price !== freshPrice ||
+        item.originalPrice !== fresh.price ||
+        item.stock !== freshStock ||
+        item.name !== fresh.name ||
+        item.image !== fresh.image ||
+        item.quantity !== targetQty
+      ) {
+        changed = true;
+      }
+
+      updatedItems.push({
+        ...item,
+        name: fresh.name,
+        nameEn: fresh.nameEn,
+        price: freshPrice,
+        originalPrice: fresh.price,
+        image: fresh.image,
+        stock: freshStock,
+        quantity: targetQty
+      });
+    }
+
+    if (changed) {
+      this.items = updatedItems;
+      this.saveState();
+      this.render();
+    }
+  },
+
   applyCoupon(code) {
     const cleanCode = String(code || '').trim().toUpperCase();
     if (!cleanCode) {
@@ -295,10 +369,11 @@ const Cart = {
           const cleanColor = window.escapeHtml(item.color);
           const resolvedSrc = window.resolveImagePath ? window.resolveImagePath(item.image) : (item.image || 'assets/images/placeholder.svg');
           const cleanImg = window.escapeHtml(resolvedSrc);
+          const cleanProductId = window.escapeHtml(item.productId);
           return `
             <div class="cart-item" data-key="${cleanKey}">
               <button type="button" class="cart-item-remove" onclick="Cart.removeItem(this.closest('.cart-item').dataset.key)" title="মুছে ফেলুন">✕</button>
-              <img src="${cleanImg}" alt="${cleanName}" class="cart-item-img" onerror="if(!this.dataset.fallback){this.dataset.fallback=1;if((this.src.indexOf('himalayan-jacket')!==-1||item.productId==='prod-1')&&window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
+              <img src="${cleanImg}" alt="${cleanName}" class="cart-item-img" data-product-id="${cleanProductId}" onerror="if(!this.dataset.fallback){this.dataset.fallback=1;if((this.src.indexOf('himalayan-jacket')!==-1||this.dataset.productId==='prod-1')&&window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
               <div class="cart-item-info">
                 <h4 class="cart-item-title">${cleanName}</h4>
                 <div class="cart-item-meta">
@@ -327,8 +402,9 @@ const Cart = {
       if (summary.coupon) {
         couponInputBox.style.display = 'none';
         couponAppliedContainer.style.display = 'flex';
+        const cleanCoupon = window.escapeHtml ? window.escapeHtml(summary.coupon) : summary.coupon;
         couponAppliedContainer.innerHTML = `
-          <span>কুপন: <strong>${summary.coupon}</strong> (৳${summary.discount.toLocaleString('bn-BD')} ছাড়)</span>
+          <span>কুপন: <strong>${cleanCoupon}</strong> (৳${summary.discount.toLocaleString('bn-BD')} ছাড়)</span>
           <span class="btn-remove-coupon" onclick="Cart.removeCoupon()" title="কুপন মুছুন">বাতিল</span>
         `;
       } else {

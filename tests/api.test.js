@@ -437,6 +437,37 @@ describe('Products API', () => {
       assert.strictEqual(check.valid, true, `Product ${prod.id} (${prod.name}) image failed safety check: ${check.error}`);
     }
   });
+
+  test('POST/PUT /api/products accepts >100KB JSON payload and preserves 0 for rating and reviewsCount', async () => {
+    const bigDesc = 'A'.repeat(150 * 1024);
+    const createRes = await request('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'টেস্ট জ্যাকেট',
+        category: 'jackets',
+        price: 1000,
+        stock: 5,
+        rating: 0,
+        reviewsCount: 0,
+        description: bigDesc,
+        image: 'assets/images/himalayan-jacket.jpg'
+      })
+    });
+    assert.strictEqual(createRes.status, 201);
+    assert.strictEqual(createRes.data.data.rating, 0);
+    assert.strictEqual(createRes.data.data.reviewsCount, 0);
+
+    const updateRes = await request(`/api/products/${createRes.data.data.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ rating: 0, reviewsCount: 0 })
+    });
+    assert.strictEqual(updateRes.status, 200);
+    assert.strictEqual(updateRes.data.data.rating, 0);
+    assert.strictEqual(updateRes.data.data.reviewsCount, 0);
+
+    const delRes = await request(`/api/products/${createRes.data.data.id}`, { method: 'DELETE' });
+    assert.strictEqual(delRes.status, 200);
+  });
 });
 
 describe('Orders API', () => {

@@ -13,6 +13,7 @@ const App = {
   selectedQvSize: null,
   selectedQvColor: null,
   selectedQvQty: 1,
+  loadRequestId: 0,
 
   get fallbackProducts() {
     if (window.fallbackProducts && Array.isArray(window.fallbackProducts) && window.fallbackProducts.length) {
@@ -26,30 +27,31 @@ const App = {
     if (window.Cart) window.Cart.init();
     if (window.Checkout) window.Checkout.init();
 
-    // Hero image resilience: recover image if failed to load
+    // Hero image resilience: single unified error handler
     const heroImg = document.getElementById('heroVisualImage');
     if (heroImg) {
+      const handleHeroFallback = function() {
+        if (!this.dataset.fb) {
+          this.dataset.fb = '1';
+          if (window.HIMALAYAN_JACKET_DATA_URL) {
+            this.src = window.HIMALAYAN_JACKET_DATA_URL;
+            return;
+          }
+        }
+        this.onerror = null;
+        this.src = 'assets/images/placeholder.svg';
+      };
+      heroImg.onerror = handleHeroFallback;
       if (heroImg.complete && heroImg.naturalWidth === 0) {
-        if (window.HIMALAYAN_JACKET_DATA_URL) {
-          heroImg.src = window.HIMALAYAN_JACKET_DATA_URL;
-        } else {
-          heroImg.src = 'assets/images/placeholder.svg';
-        }
+        handleHeroFallback.call(heroImg);
       }
-      heroImg.addEventListener('error', function() {
-        if (window.HIMALAYAN_JACKET_DATA_URL && this.src !== window.HIMALAYAN_JACKET_DATA_URL) {
-          this.src = window.HIMALAYAN_JACKET_DATA_URL;
-        } else {
-          this.onerror = null;
-          this.src = 'assets/images/placeholder.svg';
-        }
-      });
     }
 
     await this.loadProducts();
   },
 
   async loadProducts() {
+    const requestId = ++this.loadRequestId;
     const grid = document.getElementById('productsGrid');
     const countEl = document.getElementById('productsCount');
 
@@ -60,6 +62,8 @@ const App = {
         </div>
       `;
     }
+
+    const getEffPrice = (p) => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice ?? p.price));
 
     try {
       const params = {};
@@ -74,18 +78,25 @@ const App = {
       }
 
       const res = await Api.getProducts(params);
+      if (requestId !== this.loadRequestId) return;
+
       let list = res.data || [];
+
+      // Sync cart items with latest price & stock
+      if (window.Cart && typeof window.Cart.syncWithProducts === 'function') {
+        window.Cart.syncWithProducts(list);
+      }
 
       // Apply client-side price filter
       if (this.priceFilter === 'under1000') {
-        list = list.filter(p => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price)) < 1000);
+        list = list.filter(p => getEffPrice(p) < 1000);
       } else if (this.priceFilter === '1000to2500') {
         list = list.filter(p => {
-          const ep = window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price);
+          const ep = getEffPrice(p);
           return ep >= 1000 && ep <= 2500;
         });
       } else if (this.priceFilter === 'over2500') {
-        list = list.filter(p => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price)) > 2500);
+        list = list.filter(p => getEffPrice(p) > 2500);
       }
 
       this.products = list;
@@ -95,30 +106,56 @@ const App = {
         countEl.innerHTML = `<strong>${list.length}</strong> টি পণ্য প্রদর্শিত হচ্ছে`;
       }
     } catch (err) {
-      // Offline / Direct file:// mode fallback
+      if (requestId !== this.loadRequestId) return;
+
+      // Offline / Static Pages mode fallback
       if (this.fallbackProducts && this.fallbackProducts.length > 0) {
         let list = [...this.fallbackProducts];
+
+        if (window.Cart && typeof window.Cart.syncWithProducts === 'function') {
+          window.Cart.syncWithProducts(list);
+        }
+
         if (this.activeCategory && this.activeCategory !== 'all') {
           list = list.filter(p => p.category === this.activeCategory);
         }
         if (this.searchQuery) {
           const s = this.searchQuery.toLowerCase();
-          list = list.filter(p => 
-            (p.name && p.name.toLowerCase().includes(s)) || 
+          list = list.filter(p =>
+            (p.id && p.id.toLowerCase().includes(s)) ||
+            (p.name && p.name.toLowerCase().includes(s)) ||
             (p.nameEn && p.nameEn.toLowerCase().includes(s)) ||
-            (p.description && p.description.toLowerCase().includes(s))
+            (p.description && p.description.toLowerCase().includes(s)) ||
+            (p.category && p.category.toLowerCase().includes(s)) ||
+            (p.badge && p.badge.toLowerCase().includes(s))
           );
         }
         if (this.priceFilter === 'under1000') {
-          list = list.filter(p => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price)) < 1000);
+          list = list.filter(p => getEffPrice(p) < 1000);
         } else if (this.priceFilter === '1000to2500') {
           list = list.filter(p => {
-            const ep = window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price);
+            const ep = getEffPrice(p);
             return ep >= 1000 && ep <= 2500;
           });
         } else if (this.priceFilter === 'over2500') {
-          list = list.filter(p => (window.getEffectivePrice ? window.getEffectivePrice(p) : (p.salePrice || p.price)) > 2500);
+          list = list.filter(p => getEffPrice(p) > 2500);
         }
+
+        if (this.sortOrder === 'featured') {
+          list.sort((a, b) => {
+            if (b.isFeatured !== a.isFeatured) return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+            return (b.rating || 0) - (a.rating || 0);
+          });
+        } else if (this.sortOrder === 'price-asc') {
+          list.sort((a, b) => getEffPrice(a) - getEffPrice(b));
+        } else if (this.sortOrder === 'price-desc') {
+          list.sort((a, b) => getEffPrice(b) - getEffPrice(a));
+        } else if (this.sortOrder === 'rating') {
+          list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+        } else if (this.sortOrder === 'newest') {
+          list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        }
+
         this.products = list;
         this.renderProducts(list);
         if (countEl) {
@@ -127,10 +164,11 @@ const App = {
         return;
       }
       if (grid) {
+        const cleanErr = window.escapeHtml ? window.escapeHtml(err.message) : err.message;
         grid.innerHTML = `
           <div class="empty-catalog">
             <h3 class="empty-title">পণ্য লোড করতে সমস্যা হয়েছে</h3>
-            <p class="empty-desc">${err.message}</p>
+            <p class="empty-desc">${cleanErr}</p>
           </div>
         `;
       }
@@ -169,6 +207,10 @@ const App = {
         ? `<span class="stock-indicator stock-low">আর মাত্র ${product.stock} টি বাকি আছে!</span>`
         : `<span class="stock-indicator stock-in">ইন স্টক (${product.stock} টি)</span>`;
 
+      const ratingVal = (typeof product.rating === 'number' && !isNaN(product.rating)) ? product.rating : 4.8;
+      const reviewsVal = (typeof product.reviewsCount === 'number' && !isNaN(product.reviewsCount)) ? product.reviewsCount : 0;
+      const cleanCategoryLabel = window.escapeHtml ? window.escapeHtml(this.getCategoryLabel(product.category)) : this.getCategoryLabel(product.category);
+
       return `
         <div class="product-card" data-id="${cleanId}">
           <div class="card-image-box" onclick="App.openQuickView(this.closest('.product-card').dataset.id)" style="cursor: pointer;" title="বিস্তারিত দেখতে ক্লিক করুন">
@@ -181,13 +223,13 @@ const App = {
           </div>
 
           <div class="card-content">
-            <span class="card-category">${this.getCategoryLabel(product.category)}</span>
+            <span class="card-category">${cleanCategoryLabel}</span>
             <h3 class="card-title" title="${cleanName}" onclick="App.openQuickView(this.closest('.product-card').dataset.id)" style="cursor: pointer;">${cleanName}</h3>
             
             <div class="card-rating">
               <span class="star-icons">★</span>
-              <strong>${product.rating || '4.8'}</strong>
-              <span>(${product.reviewsCount || 12} রিভিউ)</span>
+              <strong>${ratingVal}</strong>
+              <span>(${reviewsVal} রিভিউ)</span>
             </div>
 
             <div class="card-price-row">
@@ -262,8 +304,7 @@ const App = {
     const qtyValueEl = document.getElementById('qvQtyValue');
 
     if (imgEl) {
-      const resolvedSrc = window.resolveImagePath ? window.resolveImagePath(product.image) : (product.image || 'assets/images/placeholder.svg');
-      imgEl.src = resolvedSrc;
+      delete imgEl.dataset.fallback;
       imgEl.onerror = function() {
         if (!this.dataset.fallback) {
           this.dataset.fallback = '1';
@@ -282,6 +323,8 @@ const App = {
           this.src = 'assets/images/placeholder.svg';
         }
       };
+      const resolvedSrc = window.resolveImagePath ? window.resolveImagePath(product.image) : (product.image || 'assets/images/placeholder.svg');
+      imgEl.src = resolvedSrc;
     }
     if (catEl) catEl.textContent = this.getCategoryLabel(product.category);
     if (titleEl) titleEl.textContent = product.name;
@@ -414,6 +457,27 @@ const App = {
       }
     } catch (err) {
       window.showToast(err.message, 'error');
+    }
+  },
+
+  showOffers() {
+    const catalogEl = document.getElementById('catalog');
+    if (catalogEl) {
+      catalogEl.scrollIntoView({ behavior: 'smooth' });
+    }
+    if (window.showToast) {
+      window.showToast('সক্রিয় কুপন কোড: WINTER20 (২০% ছাড়), WINTER10 (১০% ছাড়), FLAT100 (৳১০০ ছাড়)!', 'info');
+    }
+  },
+
+  showPolicy(type) {
+    const messages = {
+      delivery: 'ডেলিভারি চার্জ ও সময়: ঢাকা সিটিতে ৳৬০ (১-২ দিন), ঢাকার বাইরে সারা দেশে ৳১২০ (২-৪ দিন)।',
+      exchange: 'পণ্য পরিবর্তন নীতি: ডেলিভারি পাওয়ার ৭ দিনের মধ্যে সাইজ বা পণ্যের ত্রুটি থাকলে সহজ এক্সচেঞ্জ সুবিধা।',
+      cod: 'ক্যাশ অন ডেলিভারি: কোনো অগ্রিম পেমেন্ট ছাড়াই পণ্য হাতে পেয়ে চেক করে মূল্য পরিশোধের সুবিধা।'
+    };
+    if (window.showToast) {
+      window.showToast(messages[type] || messages.delivery, 'info');
     }
   },
 

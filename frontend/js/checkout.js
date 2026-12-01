@@ -21,14 +21,17 @@ const Checkout = {
       return;
     }
 
-    // Sync delivery area with the selected district in the form
+    // Sync district dropdown with Cart.deliveryArea (Cart.deliveryArea is the source of truth)
     const districtSelect = document.getElementById('custDistrict');
     if (districtSelect && window.Cart) {
-      if (window.Cart.deliveryArea === 'outside' && /ঢাকা|dhaka/i.test(districtSelect.value)) {
-        districtSelect.value = 'অন্যান্য জেলা (Other District)';
+      if (window.Cart.deliveryArea === 'outside') {
+        if (/ঢাকা|dhaka/i.test(districtSelect.value)) {
+          districtSelect.value = 'অন্যান্য জেলা (Other District)';
+        }
       } else {
-        const isDhaka = /ঢাকা|dhaka/i.test(districtSelect.value);
-        window.Cart.setDeliveryArea(isDhaka ? 'dhaka' : 'outside');
+        if (!/ঢাকা|dhaka/i.test(districtSelect.value)) {
+          districtSelect.value = 'ঢাকা (Dhaka)';
+        }
       }
     }
 
@@ -228,25 +231,52 @@ const Checkout = {
 
       const response = await Api.createOrder(orderPayload);
       if (response.success && response.data) {
-        // Clear cart
-        Cart.clearCart();
-        this.closeModal();
-
-        // Reset form
-        if (nameInput) nameInput.value = '';
-        if (phoneInput) phoneInput.value = '';
-        if (addressInput) addressInput.value = '';
-        if (notesInput) notesInput.value = '';
-
-        // Show Success Modal
-        this.showSuccessModal(response.data);
-
-        // Refresh products list in store to update stock displays
-        if (window.App && window.App.loadProducts) {
-          window.App.loadProducts();
-        }
+        this._completeOrderUI(response.data, nameInput, phoneInput, addressInput, notesInput);
       }
     } catch (err) {
+      const isOfflineFallback = Boolean(
+        err && (err.isStaticFallback || err.name === 'TypeError' || window.location.protocol === 'file:')
+      );
+
+      if (isOfflineFallback) {
+        const offlineOrder = {
+          id: `ORD-DEMO-${Date.now().toString().slice(-6)}`,
+          customer: orderPayload.customer,
+          items: summary.items.map(it => ({
+            productId: it.productId,
+            name: it.name,
+            size: it.size,
+            color: it.color,
+            quantity: it.quantity,
+            price: it.price,
+            itemTotal: it.price * it.quantity
+          })),
+          subtotal: summary.subtotal,
+          discount: summary.discount,
+          couponCode: summary.coupon,
+          deliveryFee: summary.deliveryFee,
+          total: summary.total,
+          paymentMethod: orderPayload.paymentMethod,
+          status: 'Pending',
+          isOfflineDemo: true,
+          createdAt: new Date().toISOString()
+        };
+
+        try {
+          const existing = JSON.parse(localStorage.getItem('himel_winter_offline_orders') || '[]');
+          existing.unshift(offlineOrder);
+          localStorage.setItem('himel_winter_offline_orders', JSON.stringify(existing.slice(0, 50)));
+        } catch (storageErr) {
+          // ignore storage quota errors
+        }
+
+        this._completeOrderUI(offlineOrder, nameInput, phoneInput, addressInput, notesInput);
+        if (window.showToast) {
+          window.showToast('স্ট্যাটিক প্রিভিউ মোডে ডেমো অর্ডার সংরক্ষিত হয়েছে।', 'info');
+        }
+        return;
+      }
+
       if (window.showToast) {
         window.showToast(err.message || 'অর্ডার করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'error');
       }
@@ -256,6 +286,22 @@ const Checkout = {
         submitBtn.disabled = false;
         submitBtn.innerHTML = 'অর্ডার নিশ্চিত করুন (Confirm Order)';
       }
+    }
+  },
+
+  _completeOrderUI(orderData, nameInput, phoneInput, addressInput, notesInput) {
+    Cart.clearCart();
+    this.closeModal();
+
+    if (nameInput) nameInput.value = '';
+    if (phoneInput) phoneInput.value = '';
+    if (addressInput) addressInput.value = '';
+    if (notesInput) notesInput.value = '';
+
+    this.showSuccessModal(orderData);
+
+    if (window.App && window.App.loadProducts) {
+      window.App.loadProducts();
     }
   },
 

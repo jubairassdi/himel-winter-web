@@ -647,6 +647,7 @@ img {
 }
 
 .badge-tag.badge-bestseller,
+.badge-tag.badge-best-seller,
 .badge-tag.badge-hot-combo {
   background: var(--accent);
   color: #fff;

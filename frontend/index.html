@@ -78,7 +78,7 @@
           <a href="#catalog" class="btn-primary">
             <span>পোশাক কালেকশন দেখুন</span>
           </a>
-          <button class="btn-secondary" onclick="document.getElementById('siteSearchInput').focus()">
+          <button type="button" class="btn-secondary" onclick="App.showOffers()">
             <span>অফার ও ডিসকাউন্ট</span>
           </button>
         </div>
@@ -90,7 +90,6 @@
             id="heroVisualImage"
             src="assets/images/himalayan-jacket.jpg" 
             alt="হিমালয়ান আল্ট্রা-ওয়ার্ম পাফার জ্যাকেট"
-            onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='../frontend/assets/images/himalayan-jacket.jpg';}else if(this.dataset.fb==='1'){this.dataset.fb='2';this.src='../assets/images/himalayan-jacket.jpg';}else if(this.dataset.fb==='2'){this.dataset.fb='3';if(window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}"
           >
           <div class="hero-floating-badge">
             <div>
@@ -474,9 +473,9 @@
       <div>
         <h4 class="footer-heading">সহায়তা ও নীতি</h4>
         <ul class="footer-links">
-          <li><a href="#catalog">ডেলিভারি চার্জ ও সময়</a></li>
-          <li><a href="#catalog">পণ্য পরিবর্তন ও এক্সচেঞ্জ পলিসি</a></li>
-          <li><a href="#catalog">ক্যাশ অন ডেলিভারি নিয়মাবলী</a></li>
+          <li><a href="#catalog" onclick="event.preventDefault(); App.showPolicy('delivery')">ডেলিভারি চার্জ ও সময়</a></li>
+          <li><a href="#catalog" onclick="event.preventDefault(); App.showPolicy('exchange')">পণ্য পরিবর্তন ও এক্সচেঞ্জ পলিসি</a></li>
+          <li><a href="#catalog" onclick="event.preventDefault(); App.showPolicy('cod')">ক্যাশ অন ডেলিভারি নিয়মাবলী</a></li>
           <li><a href="admin.html">এডমিন লগইন / ড্যাশবোর্ড</a></li>
         </ul>
       </div>

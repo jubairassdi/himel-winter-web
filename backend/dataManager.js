@@ -672,8 +672,8 @@ function createProduct(productData) {
     sizes: Array.isArray(productData.sizes) && productData.sizes.length > 0 ? productData.sizes : ["M", "L", "XL"],
     colors: Array.isArray(productData.colors) && productData.colors.length > 0 ? productData.colors : ["Standard"],
     stock: Math.max(0, parseInt(productData.stock, 10) || 0),
-    rating: parseFloat(productData.rating) || 5.0,
-    reviewsCount: parseInt(productData.reviewsCount, 10) || 0,
+    rating: productData.rating !== undefined && !isNaN(parseFloat(productData.rating)) ? Math.max(0, Math.min(5, parseFloat(productData.rating))) : 5.0,
+    reviewsCount: productData.reviewsCount !== undefined && !isNaN(parseInt(productData.reviewsCount, 10)) ? Math.max(0, parseInt(productData.reviewsCount, 10)) : 0,
     isFeatured: Boolean(productData.isFeatured),
     badge: productData.badge ? String(productData.badge).trim() : '',
     createdAt: new Date().toISOString()
@@ -733,8 +733,8 @@ function updateProduct(id, updateData) {
     sizes: Array.isArray(updateData.sizes) ? updateData.sizes : current.sizes,
     colors: Array.isArray(updateData.colors) ? updateData.colors : current.colors,
     stock: updateData.stock !== undefined ? Math.max(0, parseInt(updateData.stock, 10) || 0) : current.stock,
-    rating: updateData.rating !== undefined ? parseFloat(updateData.rating) || current.rating : current.rating,
-    reviewsCount: updateData.reviewsCount !== undefined ? parseInt(updateData.reviewsCount, 10) || current.reviewsCount : current.reviewsCount,
+    rating: updateData.rating !== undefined && !isNaN(parseFloat(updateData.rating)) ? Math.max(0, Math.min(5, parseFloat(updateData.rating))) : current.rating,
+    reviewsCount: updateData.reviewsCount !== undefined && !isNaN(parseInt(updateData.reviewsCount, 10)) ? Math.max(0, parseInt(updateData.reviewsCount, 10)) : current.reviewsCount,
     isFeatured: updateData.isFeatured !== undefined ? Boolean(updateData.isFeatured) : current.isFeatured,
     badge: updateData.badge !== undefined ? String(updateData.badge).trim() : current.badge,
     updatedAt: new Date().toISOString()
