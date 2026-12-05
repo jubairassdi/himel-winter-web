@@ -1,0 +1,12 @@
+name = "winter-collection"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./frontend"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "himel-winter-db"
+database_id = "7abfbc1e-2080-4419-87f4-9e6bdcddd787"
