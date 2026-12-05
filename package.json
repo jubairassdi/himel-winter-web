@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "Complete Winter Clothing E-Commerce Website with separated Frontend and Backend",
   "scripts": {
-    "start": "node backend/server.js",
-    "test": "node --test tests/*.test.js",
+    "start": "node --experimental-sqlite backend/server.js",
+    "test": "node --experimental-sqlite --test tests/*.test.js",
     "install-all": "cd backend && npm install",
     "postinstall": "npm --prefix backend install"
   },

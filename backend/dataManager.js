@@ -1,13 +1,10 @@
 const fs = require('fs');
 const path = require('path');
+const { db, DB_PATH, runTransaction } = require('./db');
 
 const DATA_DIR = path.join(__dirname, 'data');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
-
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
 
 const initialProducts = [
   {
@@ -424,51 +421,205 @@ const initialOrders = [
   }
 ];
 
-function readJsonFile(filePath, defaultData) {
+function safeParseJsonArray(str, fallback = []) {
+  if (Array.isArray(str)) return str;
   try {
-    if (!fs.existsSync(filePath)) {
-      writeJsonFile(filePath, defaultData);
-      return JSON.parse(JSON.stringify(defaultData));
-    }
-    const content = fs.readFileSync(filePath, 'utf8');
-    if (!content.trim()) {
-      writeJsonFile(filePath, defaultData);
-      return JSON.parse(JSON.stringify(defaultData));
-    }
-    return JSON.parse(content);
-  } catch (err) {
-    console.error(`Error reading ${filePath}:`, err);
-    return JSON.parse(JSON.stringify(defaultData));
+    const parsed = JSON.parse(str);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch (_) {
+    return fallback;
   }
 }
 
-function writeJsonFile(filePath, data) {
-  const tempFile = `${filePath}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}.tmp`;
+function mapProductRow(row) {
+  if (!row) return null;
+  const product = {
+    id: row.id,
+    name: row.name,
+    nameEn: row.nameEn || '',
+    category: row.category || 'jackets',
+    price: Number(row.price) || 0,
+    salePrice: Number(row.salePrice) || 0,
+    description: row.description || '',
+    image: normalizeProductImage(row.image),
+    sizes: safeParseJsonArray(row.sizes, ['M', 'L', 'XL']),
+    colors: safeParseJsonArray(row.colors, ['Standard']),
+    stock: Number(row.stock) || 0,
+    rating: row.rating !== null && row.rating !== undefined ? Number(row.rating) : 5.0,
+    reviewsCount: row.reviewsCount !== null && row.reviewsCount !== undefined ? Number(row.reviewsCount) : 0,
+    isFeatured: Boolean(row.isFeatured),
+    badge: row.badge || '',
+    createdAt: row.createdAt
+  };
+  if (row.updatedAt) {
+    product.updatedAt = row.updatedAt;
+  }
+  return product;
+}
+
+function mapOrderRow(orderRow, itemRows) {
+  if (!orderRow) return null;
+  const order = {
+    id: orderRow.id,
+    customer: {
+      name: orderRow.customerName,
+      phone: orderRow.customerPhone,
+      address: orderRow.customerAddress,
+      district: orderRow.customerDistrict,
+      notes: orderRow.customerNotes || ''
+    },
+    items: (itemRows || []).map(item => {
+      const mapped = {
+        productId: item.productId,
+        name: item.name,
+        price: Number(item.price) || 0,
+        size: item.size || 'Free Size',
+        color: item.color || 'Standard',
+        quantity: Number(item.quantity) || 1,
+        itemTotal: Number(item.itemTotal) || 0
+      };
+      if (item.image) {
+        mapped.image = item.image;
+      }
+      return mapped;
+    }),
+    subtotal: Number(orderRow.subtotal) || 0,
+    discount: Number(orderRow.discount) || 0,
+    couponCode: orderRow.couponCode || '',
+    deliveryFee: Number(orderRow.deliveryFee) || 0,
+    total: Number(orderRow.total) || 0,
+    paymentMethod: orderRow.paymentMethod || 'Cash on Delivery',
+    status: orderRow.status || 'Pending',
+    createdAt: orderRow.createdAt
+  };
+  if (orderRow.updatedAt) {
+    order.updatedAt = orderRow.updatedAt;
+  }
+  return order;
+}
+
+const insertProductStmt = db.prepare(`
+  INSERT INTO products (
+    id, name, nameEn, category, price, salePrice, description, image,
+    sizes, colors, stock, rating, reviewsCount, isFeatured, badge, createdAt, updatedAt
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`);
+
+const insertOrderStmt = db.prepare(`
+  INSERT INTO orders (
+    id, customerName, customerPhone, customerAddress, customerDistrict, customerNotes,
+    subtotal, discount, couponCode, deliveryFee, total, paymentMethod, status, createdAt, updatedAt
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`);
+
+const insertOrderItemStmt = db.prepare(`
+  INSERT INTO order_items (
+    orderId, productId, name, price, size, color, quantity, itemTotal, image
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+`);
+
+function insertProductRecord(p) {
+  insertProductStmt.run(
+    p.id,
+    p.name,
+    p.nameEn || '',
+    p.category || 'jackets',
+    Number(p.price) || 0,
+    p.salePrice !== undefined && p.salePrice !== null ? Number(p.salePrice) : (Number(p.price) || 0),
+    p.description || '',
+    p.image || 'assets/images/himalayan-jacket.jpg',
+    JSON.stringify(Array.isArray(p.sizes) && p.sizes.length > 0 ? p.sizes : ['M', 'L', 'XL']),
+    JSON.stringify(Array.isArray(p.colors) && p.colors.length > 0 ? p.colors : ['Standard']),
+    Number.isInteger(p.stock) ? p.stock : (parseInt(p.stock, 10) || 0),
+    p.rating !== undefined && p.rating !== null ? Number(p.rating) : 5.0,
+    p.reviewsCount !== undefined && p.reviewsCount !== null ? parseInt(p.reviewsCount, 10) : 0,
+    p.isFeatured ? 1 : 0,
+    p.badge || '',
+    p.createdAt || new Date().toISOString(),
+    p.updatedAt || null
+  );
+}
+
+function insertOrderRecord(o) {
+  const customer = o.customer || {};
+  insertOrderStmt.run(
+    o.id,
+    customer.name || '',
+    customer.phone || '',
+    customer.address || '',
+    customer.district || 'ঢাকা (Dhaka)',
+    customer.notes || '',
+    Number(o.subtotal) || 0,
+    Number(o.discount) || 0,
+    o.couponCode || '',
+    Number(o.deliveryFee) || 0,
+    Number(o.total) || 0,
+    o.paymentMethod || 'Cash on Delivery',
+    o.status || 'Pending',
+    o.createdAt || new Date().toISOString(),
+    o.updatedAt || null
+  );
+  for (const item of (o.items || [])) {
+    insertOrderItemStmt.run(
+      o.id,
+      item.productId,
+      item.name,
+      Number(item.price) || 0,
+      item.size || 'Free Size',
+      item.color || 'Standard',
+      parseInt(item.quantity, 10) || 1,
+      Number(item.itemTotal) || 0,
+      item.image || ''
+    );
+  }
+}
+
+function readLegacyJsonArray(filePath) {
   try {
-    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
-    fs.renameSync(tempFile, filePath);
-  } catch (err) {
-    // Fallback direct write if atomic rename encounters Windows file locks
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
-    try {
-      if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
-    } catch (_) {}
+    if (!fs.existsSync(filePath)) return null;
+    const raw = fs.readFileSync(filePath, 'utf8').trim();
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch (_) {
+    return null;
   }
 }
 
 // Reset data to original seeds (useful for test isolation and factory reset)
 function resetData() {
-  writeJsonFile(PRODUCTS_FILE, JSON.parse(JSON.stringify(initialProducts)));
-  writeJsonFile(ORDERS_FILE, JSON.parse(JSON.stringify(initialOrders)));
+  runTransaction(() => {
+    db.exec('DELETE FROM order_items; DELETE FROM orders; DELETE FROM products;');
+    for (const p of initialProducts) {
+      insertProductRecord(p);
+    }
+    for (const o of initialOrders) {
+      insertOrderRecord(o);
+    }
+  });
 }
 
-// Initialize files if not present
+// Initialize SQLite tables with legacy JSON data or default seeds if empty
 function initializeData() {
-  if (!fs.existsSync(PRODUCTS_FILE)) {
-    writeJsonFile(PRODUCTS_FILE, initialProducts);
+  const prodCount = db.prepare('SELECT COUNT(*) AS cnt FROM products').get().cnt;
+  const orderCount = db.prepare('SELECT COUNT(*) AS cnt FROM orders').get().cnt;
+
+  if (prodCount === 0) {
+    const legacyProducts = readLegacyJsonArray(PRODUCTS_FILE) || initialProducts;
+    runTransaction(() => {
+      for (const p of legacyProducts) {
+        insertProductRecord(p);
+      }
+    });
   }
-  if (!fs.existsSync(ORDERS_FILE)) {
-    writeJsonFile(ORDERS_FILE, initialOrders);
+
+  if (orderCount === 0) {
+    const legacyOrders = readLegacyJsonArray(ORDERS_FILE) || initialOrders;
+    runTransaction(() => {
+      for (const o of legacyOrders) {
+        insertOrderRecord(o);
+      }
+    });
   }
 }
 
@@ -577,7 +728,8 @@ function getEffectivePrice(p) {
 }
 
 function getProducts(filters = {}) {
-  let products = readJsonFile(PRODUCTS_FILE, initialProducts);
+  const rows = db.prepare('SELECT * FROM products ORDER BY rowid ASC').all();
+  let products = rows.map(mapProductRow);
 
   if (filters.category && filters.category !== 'all') {
     products = products.filter(p => p.category && p.category.toLowerCase() === filters.category.toLowerCase());
@@ -585,7 +737,7 @@ function getProducts(filters = {}) {
 
   if (filters.search) {
     const s = filters.search.toLowerCase().trim();
-    products = products.filter(p => 
+    products = products.filter(p =>
       (p.id && p.id.toLowerCase().includes(s)) ||
       (p.name && p.name.toLowerCase().includes(s)) ||
       (p.nameEn && p.nameEn.toLowerCase().includes(s)) ||
@@ -630,21 +782,20 @@ function getProducts(filters = {}) {
     }
   }
 
-  return products.map(p => ({
-    ...p,
-    image: normalizeProductImage(p.image)
-  }));
+  return products;
 }
 
 function getProductById(id) {
-  const products = readJsonFile(PRODUCTS_FILE, initialProducts);
-  const found = products.find(p => p.id === id);
-  return found ? { ...found, image: normalizeProductImage(found.image) } : null;
+  const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+  return mapProductRow(row);
 }
 
 function createProduct(productData) {
-  const products = readJsonFile(PRODUCTS_FILE, initialProducts);
-  const newId = `prod-${Date.now()}`;
+  let newId = `prod-${Date.now()}`;
+  if (db.prepare('SELECT 1 FROM products WHERE id = ?').get(newId)) {
+    newId = `prod-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+  }
+
   const price = Math.max(0, parseFloat(productData.price) || 0);
 
   let salePrice = price;
@@ -669,8 +820,8 @@ function createProduct(productData) {
     salePrice: salePrice,
     description: productData.description ? String(productData.description).trim() : '',
     image: normalizeProductImage(productData.image),
-    sizes: Array.isArray(productData.sizes) && productData.sizes.length > 0 ? productData.sizes : ["M", "L", "XL"],
-    colors: Array.isArray(productData.colors) && productData.colors.length > 0 ? productData.colors : ["Standard"],
+    sizes: Array.isArray(productData.sizes) && productData.sizes.length > 0 ? productData.sizes : ['M', 'L', 'XL'],
+    colors: Array.isArray(productData.colors) && productData.colors.length > 0 ? productData.colors : ['Standard'],
     stock: Math.max(0, parseInt(productData.stock, 10) || 0),
     rating: productData.rating !== undefined && !isNaN(parseFloat(productData.rating)) ? Math.max(0, Math.min(5, parseFloat(productData.rating))) : 5.0,
     reviewsCount: productData.reviewsCount !== undefined && !isNaN(parseInt(productData.reviewsCount, 10)) ? Math.max(0, parseInt(productData.reviewsCount, 10)) : 0,
@@ -679,17 +830,13 @@ function createProduct(productData) {
     createdAt: new Date().toISOString()
   };
 
-  products.unshift(newProduct);
-  writeJsonFile(PRODUCTS_FILE, products);
+  insertProductRecord(newProduct);
   return newProduct;
 }
 
 function updateProduct(id, updateData) {
-  const products = readJsonFile(PRODUCTS_FILE, initialProducts);
-  const index = products.findIndex(p => p.id === id);
-  if (index === -1) return null;
-
-  const current = products[index];
+  const current = getProductById(id);
+  if (!current) return null;
 
   const safety = validateProductImageSafety(
     updateData.image !== undefined ? updateData.image : current.image,
@@ -740,31 +887,58 @@ function updateProduct(id, updateData) {
     updatedAt: new Date().toISOString()
   };
 
-  products[index] = updated;
-  writeJsonFile(PRODUCTS_FILE, products);
+  db.prepare(`
+    UPDATE products SET
+      name = ?, nameEn = ?, category = ?, price = ?, salePrice = ?, description = ?,
+      image = ?, sizes = ?, colors = ?, stock = ?, rating = ?, reviewsCount = ?,
+      isFeatured = ?, badge = ?, updatedAt = ?
+    WHERE id = ?
+  `).run(
+    updated.name,
+    updated.nameEn,
+    updated.category,
+    updated.price,
+    updated.salePrice,
+    updated.description,
+    updated.image,
+    JSON.stringify(updated.sizes),
+    JSON.stringify(updated.colors),
+    updated.stock,
+    updated.rating,
+    updated.reviewsCount,
+    updated.isFeatured ? 1 : 0,
+    updated.badge,
+    updated.updatedAt,
+    id
+  );
+
   return updated;
 }
 
 function deleteProduct(id) {
-  const products = readJsonFile(PRODUCTS_FILE, initialProducts);
-  const index = products.findIndex(p => p.id === id);
-  if (index === -1) return false;
-
-  products.splice(index, 1);
-  writeJsonFile(PRODUCTS_FILE, products);
-  return true;
+  const result = db.prepare('DELETE FROM products WHERE id = ?').run(id);
+  return result.changes > 0;
 }
 
 // Orders functions
 function getOrders() {
-  const orders = readJsonFile(ORDERS_FILE, initialOrders);
-  // Sort newest first
-  return orders.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  const orderRows = db.prepare('SELECT * FROM orders ORDER BY createdAt DESC').all();
+  const itemRows = db.prepare('SELECT * FROM order_items ORDER BY id ASC').all();
+  const itemsByOrder = {};
+  for (const item of itemRows) {
+    if (!itemsByOrder[item.orderId]) {
+      itemsByOrder[item.orderId] = [];
+    }
+    itemsByOrder[item.orderId].push(item);
+  }
+  return orderRows.map(row => mapOrderRow(row, itemsByOrder[row.id] || []));
 }
 
 function getOrderById(id) {
-  const orders = readJsonFile(ORDERS_FILE, initialOrders);
-  return orders.find(o => o.id === id) || null;
+  const orderRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+  if (!orderRow) return null;
+  const itemRows = db.prepare('SELECT * FROM order_items WHERE orderId = ? ORDER BY id ASC').all(id);
+  return mapOrderRow(orderRow, itemRows);
 }
 
 function normalizeBanglaNumbers(str) {
@@ -797,109 +971,114 @@ function createOrder(orderPayload) {
     throw new Error("অর্ডারে অন্তত একটি পণ্য থাকতে হবে।");
   }
 
-  const products = readJsonFile(PRODUCTS_FILE, initialProducts);
+  return runTransaction(() => {
+    const processedItems = [];
+    const requiredStockMap = {};
+    const productCache = {};
+    let subtotal = 0;
 
-  // Validate items and aggregate stock requirement
-  const processedItems = [];
-  const requiredStockMap = {};
-  let subtotal = 0;
+    const getProdStmt = db.prepare('SELECT * FROM products WHERE id = ?');
 
-  for (const item of items) {
-    const product = products.find(p => p.id === item.productId);
-    if (!product) {
-      throw new Error(`পণ্য আইডি ${item.productId} খুঁজে পাওয়া যায়নি।`);
+    for (const item of items) {
+      if (!item || typeof item !== 'object' || !item.productId) {
+        throw new Error('অর্ডারের প্রতিটি পণ্যের সঠিক তথ্য (productId) প্রদান করা আবশ্যক।');
+      }
+      let product = productCache[item.productId];
+      if (!product) {
+        product = mapProductRow(getProdStmt.get(item.productId));
+        if (!product) {
+          throw new Error(`পণ্য আইডি ${item.productId} খুঁজে পাওয়া যায়নি।`);
+        }
+        productCache[item.productId] = product;
+      }
+
+      const rawQty = normalizeBanglaNumbers(item.quantity).trim();
+      const qty = Number(rawQty);
+      if (isNaN(qty) || !Number.isInteger(qty) || qty <= 0) {
+        throw new Error("পণ্যের পরিমাণ অবশ্যই পূর্ণসংখ্যা (১ বা তার বেশি) হতে হবে।");
+      }
+
+      requiredStockMap[product.id] = (requiredStockMap[product.id] || 0) + qty;
+
+      const price = getEffectivePrice(product);
+      const itemTotal = price * qty;
+      subtotal += itemTotal;
+
+      processedItems.push({
+        productId: product.id,
+        name: product.name,
+        price: price,
+        size: item.size || (product.sizes && product.sizes[0]) || 'Free Size',
+        color: item.color || (product.colors && product.colors[0]) || 'Standard',
+        quantity: qty,
+        itemTotal: itemTotal,
+        image: product.image
+      });
     }
 
-    const rawQty = normalizeBanglaNumbers(item.quantity).trim();
-    const qty = Number(rawQty);
-    if (isNaN(qty) || !Number.isInteger(qty) || qty <= 0) {
-      throw new Error("পণ্যের পরিমাণ অবশ্যই পূর্ণসংখ্যা (১ বা তার বেশি) হতে হবে।");
+    // Phase 1: Verify total required stock across all items
+    for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
+      const product = productCache[prodId];
+      const currentStock = typeof product.stock === 'number' ? product.stock : 0;
+      if (currentStock < totalNeeded) {
+        throw new Error(`দুঃখিত, '${product.name}' পর্যাপ্ত স্টক নেই। বর্তমান স্টক: ${currentStock}, প্রয়োজন: ${totalNeeded}`);
+      }
     }
 
-    requiredStockMap[product.id] = (requiredStockMap[product.id] || 0) + qty;
-
-    const price = getEffectivePrice(product);
-    const itemTotal = price * qty;
-    subtotal += itemTotal;
-
-    processedItems.push({
-      productId: product.id,
-      name: product.name,
-      price: price,
-      size: item.size || (product.sizes && product.sizes[0]) || 'Free Size',
-      color: item.color || (product.colors && product.colors[0]) || 'Standard',
-      quantity: qty,
-      itemTotal: itemTotal,
-      image: product.image
-    });
-  }
-
-  // Phase 1: Verify total required stock across all items
-  for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
-    const product = products.find(p => p.id === prodId);
-    const currentStock = typeof product.stock === 'number' ? product.stock : 0;
-    if (currentStock < totalNeeded) {
-      throw new Error(`দুঃখিত, '${product.name}' পর্যাপ্ত স্টক নেই। বর্তমান স্টক: ${currentStock}, প্রয়োজন: ${totalNeeded}`);
+    // Phase 2: Deduct stock atomically
+    const deductStmt = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ?');
+    for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
+      deductStmt.run(totalNeeded, prodId);
     }
-  }
 
-  // Phase 2: Deduct stock atomically
-  for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
-    const product = products.find(p => p.id === prodId);
-    product.stock -= totalNeeded;
-  }
+    // Calculate discount based on valid coupon
+    let discount = 0;
+    let appliedCoupon = '';
+    const cleanCoupon = String(couponCode || '').trim().toUpperCase();
+    if (cleanCoupon === 'WINTER20') {
+      discount = Math.round(subtotal * 0.20);
+      appliedCoupon = 'WINTER20';
+    } else if (cleanCoupon === 'WINTER10' || cleanCoupon === 'SHEET10') {
+      discount = Math.round(subtotal * 0.10);
+      appliedCoupon = cleanCoupon;
+    } else if (cleanCoupon === 'FLAT100') {
+      discount = Math.min(100, subtotal);
+      appliedCoupon = 'FLAT100';
+    }
 
-  // Calculate discount based on valid coupon
-  let discount = 0;
-  let appliedCoupon = '';
-  const cleanCoupon = String(couponCode || '').trim().toUpperCase();
-  if (cleanCoupon === 'WINTER20') {
-    discount = Math.round(subtotal * 0.20);
-    appliedCoupon = 'WINTER20';
-  } else if (cleanCoupon === 'WINTER10' || cleanCoupon === 'SHEET10') {
-    discount = Math.round(subtotal * 0.10);
-    appliedCoupon = cleanCoupon;
-  } else if (cleanCoupon === 'FLAT100') {
-    discount = Math.min(100, subtotal);
-    appliedCoupon = 'FLAT100';
-  }
+    // Enforce delivery fee based on customer destination (prevents client fee tampering)
+    const isDhaka = /ঢাকা|dhaka/i.test(customer.district || '');
+    const fee = isDhaka ? 60 : 120;
+    const total = Math.max(0, subtotal - discount + fee);
 
-  // Enforce delivery fee based on customer destination (prevents client fee tampering)
-  const isDhaka = /ঢাকা|dhaka/i.test(customer.district || '');
-  const fee = isDhaka ? 60 : 120;
-  const total = Math.max(0, subtotal - discount + fee);
+    let orderId = `ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    while (db.prepare('SELECT 1 FROM orders WHERE id = ?').get(orderId)) {
+      orderId = `ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    }
 
-  const orderId = `ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    const newOrder = {
+      id: orderId,
+      customer: {
+        name: String(customer.name).trim(),
+        phone: normalizedPhone,
+        address: String(customer.address).trim(),
+        district: customer.district ? String(customer.district).trim() : 'ঢাকা (Dhaka)',
+        notes: customer.notes ? String(customer.notes).trim() : ''
+      },
+      items: processedItems,
+      subtotal,
+      discount,
+      couponCode: appliedCoupon,
+      deliveryFee: fee,
+      total,
+      paymentMethod: orderPayload.paymentMethod || 'Cash on Delivery',
+      status: 'Pending',
+      createdAt: new Date().toISOString()
+    };
 
-  const newOrder = {
-    id: orderId,
-    customer: {
-      name: String(customer.name).trim(),
-      phone: normalizedPhone,
-      address: String(customer.address).trim(),
-      district: customer.district ? String(customer.district).trim() : 'ঢাকা (Dhaka)',
-      notes: customer.notes ? String(customer.notes).trim() : ''
-    },
-    items: processedItems,
-    subtotal,
-    discount,
-    couponCode: appliedCoupon,
-    deliveryFee: fee,
-    total,
-    paymentMethod: orderPayload.paymentMethod || 'Cash on Delivery',
-    status: 'Pending',
-    createdAt: new Date().toISOString()
-  };
-
-  // Save updated products stock
-  writeJsonFile(PRODUCTS_FILE, products);
-
-  // Save new order
-  const orders = readJsonFile(ORDERS_FILE, initialOrders);
-  orders.unshift(newOrder);
-  writeJsonFile(ORDERS_FILE, orders);
-
-  return newOrder;
+    insertOrderRecord(newOrder);
+    return newOrder;
+  });
 }
 
 function updateOrderStatus(id, newStatus) {
@@ -908,97 +1087,92 @@ function updateOrderStatus(id, newStatus) {
     throw new Error(`অবৈধ স্ট্যাটাস: ${newStatus}। অনুমোদিত স্ট্যাটাস: ${allowedStatuses.join(', ')}`);
   }
 
-  const orders = readJsonFile(ORDERS_FILE, initialOrders);
-  const order = orders.find(o => o.id === id);
-  if (!order) return null;
+  return runTransaction(() => {
+    const order = getOrderById(id);
+    if (!order) return null;
 
-  const oldStatus = order.status;
-  if (oldStatus !== newStatus) {
-    if (oldStatus !== 'Cancelled' && newStatus === 'Cancelled') {
-      // Restore stock when cancelled
-      const products = readJsonFile(PRODUCTS_FILE, initialProducts);
-      for (const item of (order.items || [])) {
-        const product = products.find(p => p.id === item.productId);
-        if (product) {
+    const oldStatus = order.status;
+    if (oldStatus !== newStatus) {
+      if (oldStatus !== 'Cancelled' && newStatus === 'Cancelled') {
+        const restoreStmt = db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
+        for (const item of (order.items || [])) {
           const itemQty = parseInt(item.quantity, 10) || 1;
-          product.stock = (typeof product.stock === 'number' ? product.stock : 0) + itemQty;
+          restoreStmt.run(itemQty, item.productId);
         }
-      }
-      writeJsonFile(PRODUCTS_FILE, products);
-    } else if (oldStatus === 'Cancelled' && newStatus !== 'Cancelled') {
-      // Re-deduct stock if restoring an order from Cancelled
-      const products = readJsonFile(PRODUCTS_FILE, initialProducts);
+      } else if (oldStatus === 'Cancelled' && newStatus !== 'Cancelled') {
+        const requiredStockMap = {};
+        for (const item of (order.items || [])) {
+          const itemQty = parseInt(item.quantity, 10) || 1;
+          requiredStockMap[item.productId] = (requiredStockMap[item.productId] || 0) + itemQty;
+        }
 
-      // Aggregate total required quantities per productId across all items
-      const requiredStockMap = {};
-      for (const item of (order.items || [])) {
-        const itemQty = parseInt(item.quantity, 10) || 1;
-        requiredStockMap[item.productId] = (requiredStockMap[item.productId] || 0) + itemQty;
-      }
+        const getProdStmt = db.prepare('SELECT id, name, stock FROM products WHERE id = ?');
+        for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
+          const product = getProdStmt.get(prodId);
+          if (!product) {
+            const itemInfo = (order.items || []).find(i => i.productId === prodId);
+            const prodName = (itemInfo && itemInfo.name) || prodId;
+            throw new Error(`অর্ডার পুনর্বহাল করা সম্ভব নয়: পণ্যটি '${prodName}' ক্যাটালগ থেকে মুছে ফেলা হয়েছে।`);
+          }
+          const currentStock = typeof product.stock === 'number' ? product.stock : 0;
+          if (currentStock < totalNeeded) {
+            throw new Error(`অর্ডার পুনর্বহাল করা সম্ভব নয়: '${product.name}' পর্যাপ্ত স্টক নেই (বর্তমান স্টক: ${currentStock}, প্রয়োজন: ${totalNeeded})।`);
+          }
+        }
 
-      // Phase 1: Verify all products exist and have adequate stock for the total required quantities
-      for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
-        const product = products.find(p => p.id === prodId);
-        if (!product) {
-          const itemInfo = (order.items || []).find(i => i.productId === prodId);
-          const prodName = (itemInfo && itemInfo.name) || prodId;
-          throw new Error(`অর্ডার পুনর্বহাল করা সম্ভব নয়: পণ্যটি '${prodName}' ক্যাটালগ থেকে মুছে ফেলা হয়েছে।`);
-        }
-        const currentStock = typeof product.stock === 'number' ? product.stock : 0;
-        if (currentStock < totalNeeded) {
-          throw new Error(`অর্ডার পুনর্বহাল করা সম্ভব নয়: '${product.name}' পর্যাপ্ত স্টক নেই (বর্তমান স্টক: ${currentStock}, প্রয়োজন: ${totalNeeded})।`);
+        const deductStmt = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ?');
+        for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
+          deductStmt.run(totalNeeded, prodId);
         }
       }
-
-      // Phase 2: Deduct stock only when all items are verified
-      for (const [prodId, totalNeeded] of Object.entries(requiredStockMap)) {
-        const product = products.find(p => p.id === prodId);
-        if (product) {
-          product.stock -= totalNeeded;
-        }
-      }
-      writeJsonFile(PRODUCTS_FILE, products);
     }
-  }
 
-  order.status = newStatus;
-  order.updatedAt = new Date().toISOString();
-  writeJsonFile(ORDERS_FILE, orders);
-  return order;
+    const updatedAt = new Date().toISOString();
+    db.prepare('UPDATE orders SET status = ?, updatedAt = ? WHERE id = ?').run(newStatus, updatedAt, id);
+
+    order.status = newStatus;
+    order.updatedAt = updatedAt;
+    return order;
+  });
 }
 
 // Dashboard Statistics
 function getStats() {
-  const products = readJsonFile(PRODUCTS_FILE, initialProducts);
-  const orders = readJsonFile(ORDERS_FILE, initialOrders);
+  const prodStats = db.prepare(`
+    SELECT
+      COUNT(*) AS totalProducts,
+      COALESCE(SUM(stock), 0) AS totalStockCount
+    FROM products
+  `).get();
 
-  const totalProducts = products.length;
-  const lowStockProducts = products.filter(p => (typeof p.stock === 'number' ? p.stock : 0) <= 5);
-  const totalStockCount = products.reduce((sum, p) => sum + (typeof p.stock === 'number' ? p.stock : 0), 0);
+  const lowStockProducts = db.prepare(`
+    SELECT id, name, stock FROM products WHERE stock <= 5 ORDER BY stock ASC
+  `).all().map(p => ({ id: p.id, name: p.name, stock: Number(p.stock) || 0 }));
 
-  const totalOrders = orders.length;
-  const pendingOrders = orders.filter(o => o.status === 'Pending').length;
-  const deliveredOrders = orders.filter(o => o.status === 'Delivered').length;
-  const confirmedOrders = orders.filter(o => o.status === 'Confirmed' || o.status === 'Processing').length;
-  const shippedOrders = orders.filter(o => o.status === 'Shipped').length;
-  const cancelledOrders = orders.filter(o => o.status === 'Cancelled').length;
-
-  const totalRevenue = orders
-    .filter(o => o.status !== 'Cancelled')
-    .reduce((sum, o) => sum + (o.total || 0), 0);
+  const orderStats = db.prepare(`
+    SELECT
+      COUNT(*) AS totalOrders,
+      COALESCE(SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END), 0) AS pendingOrders,
+      COALESCE(SUM(CASE WHEN status IN ('Confirmed', 'Processing') THEN 1 ELSE 0 END), 0) AS confirmedOrders,
+      COALESCE(SUM(CASE WHEN status = 'Shipped' THEN 1 ELSE 0 END), 0) AS shippedOrders,
+      COALESCE(SUM(CASE WHEN status = 'Delivered' THEN 1 ELSE 0 END), 0) AS deliveredOrders,
+      COALESCE(SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END), 0) AS cancelledOrders,
+      COALESCE(SUM(CASE WHEN status != 'Cancelled' THEN total ELSE 0 END), 0) AS totalRevenue
+    FROM orders
+  `).get();
 
   return {
-    totalRevenue,
-    totalOrders,
-    pendingOrders,
-    confirmedOrders,
-    shippedOrders,
-    deliveredOrders,
-    cancelledOrders,
-    totalProducts,
-    totalStockCount,
+    totalRevenue: Number(orderStats.totalRevenue) || 0,
+    totalOrders: Number(orderStats.totalOrders) || 0,
+    pendingOrders: Number(orderStats.pendingOrders) || 0,
+    confirmedOrders: Number(orderStats.confirmedOrders) || 0,
+    shippedOrders: Number(orderStats.shippedOrders) || 0,
+    deliveredOrders: Number(orderStats.deliveredOrders) || 0,
+    cancelledOrders: Number(orderStats.cancelledOrders) || 0,
+    totalProducts: Number(prodStats.totalProducts) || 0,
+    totalStockCount: Number(prodStats.totalStockCount) || 0,
     lowStockCount: lowStockProducts.length,
-    lowStockProducts: lowStockProducts.map(p => ({ id: p.id, name: p.name, stock: p.stock }))
+    lowStockProducts
   };
 }
 
@@ -1019,6 +1193,7 @@ module.exports = {
   resetData,
   initialProducts,
   initialOrders,
+  DB_PATH,
   PRODUCTS_FILE,
   ORDERS_FILE
 };

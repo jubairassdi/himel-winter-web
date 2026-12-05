@@ -35,5 +35,5 @@ echo আপনার ব্রাউজারে স্বয়ংক্রিয়�
 start http://localhost:5000
 
 cd /d "%~dp0backend"
-node server.js
+node --experimental-sqlite server.js
 pause

@@ -1,0 +1,344 @@
+const { test, describe, before, after } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { DatabaseSync } = require('node:sqlite');
+
+const testDbPath = path.join(os.tmpdir(), `himel-sqlite-test-${process.pid}-${Date.now()}.db`);
+process.env.DB_PATH = testDbPath;
+
+const { db, DB_PATH } = require('../backend/db');
+const dataManager = require('../backend/dataManager');
+
+function createD1Adapter(sqliteDb) {
+  function makeStatement(sql, params = []) {
+    return {
+      bind(...args) {
+        return makeStatement(sql, args);
+      },
+      async all() {
+        const rows = sqliteDb.prepare(sql).all(...params);
+        return { results: rows, success: true };
+      },
+      async first() {
+        const row = sqliteDb.prepare(sql).get(...params);
+        return row || null;
+      },
+      async run() {
+        const info = sqliteDb.prepare(sql).run(...params);
+        return {
+          success: true,
+          meta: {
+            changes: info.changes,
+            last_row_id: info.lastInsertRowid
+          }
+        };
+      },
+      _sql: sql,
+      _params: params
+    };
+  }
+
+  return {
+    prepare(sql) {
+      return makeStatement(sql, []);
+    },
+    async batch(statements) {
+      sqliteDb.exec('BEGIN IMMEDIATE');
+      try {
+        const results = [];
+        for (const stmt of statements) {
+          const info = sqliteDb.prepare(stmt._sql).run(...stmt._params);
+          results.push({
+            success: true,
+            meta: { changes: info.changes, last_row_id: info.lastInsertRowid }
+          });
+        }
+        sqliteDb.exec('COMMIT');
+        return results;
+      } catch (err) {
+        try {
+          sqliteDb.exec('ROLLBACK');
+        } catch (_) {}
+        throw err;
+      }
+    }
+  };
+}
+
+describe('SQLite Database Layer', () => {
+  before(() => {
+    dataManager.resetData();
+  });
+
+  after(() => {
+    try {
+      db.close();
+    } catch (_) {}
+    for (const suffix of ['', '-wal', '-shm']) {
+      try {
+        if (fs.existsSync(testDbPath + suffix)) fs.unlinkSync(testDbPath + suffix);
+      } catch (_) {}
+    }
+  });
+
+  test('SQLite database file exists, uses WAL mode, and has foreign keys enabled', () => {
+    assert.ok(fs.existsSync(DB_PATH), 'SQLite database file should exist on disk');
+    const journal = db.prepare('PRAGMA journal_mode').get();
+    assert.strictEqual(journal.journal_mode.toLowerCase(), 'wal');
+    const fk = db.prepare('PRAGMA foreign_keys').get();
+    assert.strictEqual(fk.foreign_keys, 1);
+  });
+
+  test('schema.sql and seed.sql initialize a fresh SQLite database cleanly', () => {
+    const memDb = new DatabaseSync(':memory:');
+    memDb.exec('PRAGMA foreign_keys = ON;');
+    const schemaSql = fs.readFileSync(path.join(__dirname, '..', 'backend', 'schema.sql'), 'utf8');
+    const seedSql = fs.readFileSync(path.join(__dirname, '..', 'backend', 'seed.sql'), 'utf8');
+    memDb.exec(schemaSql);
+    memDb.exec(seedSql);
+
+    const prodCount = memDb.prepare('SELECT COUNT(*) AS cnt FROM products').get().cnt;
+    const orderCount = memDb.prepare('SELECT COUNT(*) AS cnt FROM orders').get().cnt;
+    const itemCount = memDb.prepare('SELECT COUNT(*) AS cnt FROM order_items').get().cnt;
+
+    assert.strictEqual(prodCount, 12);
+    assert.strictEqual(orderCount, 3);
+    assert.ok(itemCount >= 4);
+    memDb.close();
+  });
+
+  test('createOrder rolls back transaction atomically when second item lacks stock', () => {
+    const p1Before = dataManager.getProductById('prod-1');
+    const p5Before = dataManager.getProductById('prod-5');
+
+    assert.throws(() => {
+      dataManager.createOrder({
+        customer: {
+          name: 'রোলব্যাক টেস্ট',
+          phone: '01712345678',
+          address: 'মিরপুর, ঢাকা',
+          district: 'ঢাকা (Dhaka)'
+        },
+        items: [
+          { productId: 'prod-1', quantity: 1 },
+          { productId: 'prod-5', quantity: 9999 }
+        ]
+      });
+    }, /পর্যাপ্ত স্টক নেই/);
+
+    const p1After = dataManager.getProductById('prod-1');
+    const p5After = dataManager.getProductById('prod-5');
+    assert.strictEqual(p1After.stock, p1Before.stock, 'First item stock must not be modified on rollback');
+    assert.strictEqual(p5After.stock, p5Before.stock);
+  });
+
+  test('order_items respects ON DELETE CASCADE foreign key', () => {
+    const order = dataManager.createOrder({
+      customer: {
+        name: 'ক্যাসকেড টেস্ট',
+        phone: '01812345678',
+        address: 'ধানমন্ডি, ঢাকা',
+        district: 'ঢাকা (Dhaka)'
+      },
+      items: [{ productId: 'prod-2', quantity: 1 }]
+    });
+
+    const beforeItems = db.prepare('SELECT COUNT(*) AS cnt FROM order_items WHERE orderId = ?').get(order.id).cnt;
+    assert.strictEqual(beforeItems, 1);
+
+    db.prepare('DELETE FROM orders WHERE id = ?').run(order.id);
+    const afterItems = db.prepare('SELECT COUNT(*) AS cnt FROM order_items WHERE orderId = ?').get(order.id).cnt;
+    assert.strictEqual(afterItems, 0);
+
+    dataManager.resetData();
+  });
+
+  test('createOrder rejects null/malformed item cleanly', () => {
+    assert.throws(() => {
+      dataManager.createOrder({
+        customer: { name: 'টেস্ট', phone: '01712345678', address: 'ঢাকা' },
+        items: [null]
+      });
+    }, /productId/);
+  });
+});
+
+describe('Cloudflare Worker D1 (SQLite) Handler', () => {
+  let worker;
+  let memDb;
+  let env;
+
+  before(async () => {
+    const workerUrl = pathToFileURL(path.join(__dirname, '..', 'worker', 'index.js')).href;
+    worker = (await import(workerUrl)).default;
+
+    memDb = new DatabaseSync(':memory:');
+    memDb.exec('PRAGMA foreign_keys = ON;');
+    memDb.exec(fs.readFileSync(path.join(__dirname, '..', 'backend', 'schema.sql'), 'utf8'));
+    memDb.exec(fs.readFileSync(path.join(__dirname, '..', 'backend', 'seed.sql'), 'utf8'));
+
+    env = {
+      DB: createD1Adapter(memDb),
+      ASSETS: {
+        async fetch(req) {
+          const url = new URL(req.url);
+          if (url.pathname === '/' || url.pathname === '/index.html') {
+            return new Response('<html>HIMEL</html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+          }
+          if (url.pathname === '/admin.html') {
+            return new Response('<html>ADMIN</html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+          }
+          return new Response('Not Found', { status: 404 });
+        }
+      }
+    };
+  });
+
+  after(() => {
+    memDb.close();
+  });
+
+  test('Worker GET /api/health returns ok with cloudflare-d1', async () => {
+    const res = await worker.fetch(new Request('https://example.workers.dev/api/health'), env);
+    assert.strictEqual(res.status, 200);
+    const body = await res.json();
+    assert.strictEqual(body.status, 'ok');
+    assert.strictEqual(body.database, 'cloudflare-d1');
+  });
+
+  test('Worker /api/products CRUD and image safety enforcement work against D1 SQLite', async () => {
+    const listRes = await worker.fetch(new Request('https://example.workers.dev/api/products?category=jackets'), env);
+    assert.strictEqual(listRes.status, 200);
+    const listBody = await listRes.json();
+    assert.ok(listBody.data.length >= 3);
+
+    // Reject female model image
+    const badRes = await worker.fetch(new Request('https://example.workers.dev/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Test', price: 1000, image: 'https://example.com/woman-coat.jpg' })
+    }), env);
+    assert.strictEqual(badRes.status, 400);
+
+    // Create valid product
+    const createRes = await worker.fetch(new Request('https://example.workers.dev/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'ডি১ টেস্ট জ্যাকেট',
+        category: 'jackets',
+        price: 2000,
+        salePrice: 1500,
+        stock: 10,
+        image: 'assets/images/products/prod-1.jpg'
+      })
+    }), env);
+    assert.strictEqual(createRes.status, 201);
+    const created = await createRes.json();
+    const id = created.data.id;
+
+    // Delete created product
+    const delRes = await worker.fetch(new Request(`https://example.workers.dev/api/products/${id}`, {
+      method: 'DELETE'
+    }), env);
+    assert.strictEqual(delRes.status, 200);
+  });
+
+  test('Worker POST /api/orders, PUT /api/orders/:id/status, and GET /api/stats work atomically', async () => {
+    const prodBefore = await (await worker.fetch(new Request('https://example.workers.dev/api/products/prod-1'), env)).json();
+    const initialStock = prodBefore.data.stock;
+
+    const orderRes = await worker.fetch(new Request('https://example.workers.dev/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer: { name: 'ডি১ ক্রেতা', phone: '০১৭১২৩৪৫৬৭৮', address: 'উত্তরা, ঢাকা', district: 'ঢাকা (Dhaka)' },
+        items: [{ productId: 'prod-1', quantity: 2 }],
+        couponCode: 'WINTER10'
+      })
+    }), env);
+    assert.strictEqual(orderRes.status, 201);
+    const orderBody = await orderRes.json();
+    assert.strictEqual(orderBody.data.customer.phone, '01712345678');
+    assert.strictEqual(orderBody.data.deliveryFee, 60);
+
+    const prodAfter = await (await worker.fetch(new Request('https://example.workers.dev/api/products/prod-1'), env)).json();
+    assert.strictEqual(prodAfter.data.stock, initialStock - 2);
+
+    // Cancel order -> restores stock
+    const cancelRes = await worker.fetch(new Request(`https://example.workers.dev/api/orders/${orderBody.data.id}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'Cancelled' })
+    }), env);
+    assert.strictEqual(cancelRes.status, 200);
+
+    const prodRestored = await (await worker.fetch(new Request('https://example.workers.dev/api/products/prod-1'), env)).json();
+    assert.strictEqual(prodRestored.data.stock, initialStock);
+
+    // Stats endpoint
+    const statsRes = await worker.fetch(new Request('https://example.workers.dev/api/stats'), env);
+    assert.strictEqual(statsRes.status, 200);
+    const statsBody = await statsRes.json();
+    assert.strictEqual(statsBody.data.totalProducts, 12);
+  });
+
+  test('Worker serves SPA index.html for unknown non-API routes, admin.html for /admin, and 404 for unknown API routes', async () => {
+    const spaRes = await worker.fetch(new Request('https://example.workers.dev/winter-jackets'), env);
+    assert.strictEqual(spaRes.status, 200);
+    assert.strictEqual(await spaRes.text(), '<html>HIMEL</html>');
+
+    const adminRes = await worker.fetch(new Request('https://example.workers.dev/admin'), env);
+    assert.strictEqual(adminRes.status, 200);
+    assert.strictEqual(await adminRes.text(), '<html>ADMIN</html>');
+
+    const api404 = await worker.fetch(new Request('https://example.workers.dev/api/does-not-exist'), env);
+    assert.strictEqual(api404.status, 404);
+  });
+
+  test('Worker POST /api/orders rolls back atomically on concurrent stock exhaustion and rejects malformed items with 400', async () => {
+    const badItemRes = await worker.fetch(new Request('https://example.workers.dev/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer: { name: 'টেস্ট', phone: '01712345678', address: 'ঢাকা' },
+        items: [null]
+      })
+    }), env);
+    assert.strictEqual(badItemRes.status, 400);
+
+    // Create a low-stock product (stock = 1)
+    const createRes = await worker.fetch(new Request('https://example.workers.dev/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'লিমিটেড জ্যাকেট', price: 1000, stock: 1 })
+    }), env);
+    assert.strictEqual(createRes.status, 201);
+    const lowStockId = (await createRes.json()).data.id;
+
+    const ordersBefore = memDb.prepare('SELECT COUNT(*) AS cnt FROM orders').get().cnt;
+
+    // Fire two concurrent orders for 1 unit each -> only one may succeed
+    const makeOrderReq = (idx) => worker.fetch(new Request('https://example.workers.dev/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer: { name: `ক্রেতা ${idx}`, phone: '01712345678', address: 'ঢাকা', district: 'ঢাকা (Dhaka)' },
+        items: [{ productId: lowStockId, quantity: 1 }]
+      })
+    }), env);
+
+    const [r1, r2] = await Promise.all([makeOrderReq(1), makeOrderReq(2)]);
+    const statuses = [r1.status, r2.status].sort((a, b) => a - b);
+    assert.deepStrictEqual(statuses, [201, 400]);
+
+    const finalProd = memDb.prepare('SELECT stock FROM products WHERE id = ?').get(lowStockId);
+    assert.strictEqual(finalProd.stock, 0);
+
+    const ordersAfter = memDb.prepare('SELECT COUNT(*) AS cnt FROM orders').get().cnt;
+    assert.strictEqual(ordersAfter, ordersBefore + 1);
+  });
+});

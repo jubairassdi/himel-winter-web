@@ -2,3 +2,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 *.tmp
+*.db
+*.db-wal
+*.db-shm
+*.sqlite

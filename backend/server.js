@@ -36,6 +36,7 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     timestamp: new Date().toISOString(),
     service: 'Himel Winter Clothing API',
+    database: 'sqlite',
     uptime: process.uptime()
   });
 });
