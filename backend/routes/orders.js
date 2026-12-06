@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const dataManager = require('../dataManager');
+const { requireAdminAuth } = require('../middleware/adminAuth');
 
 const ORDER_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const ORDER_RATE_LIMIT_MAX = Number(process.env.ORDER_RATE_LIMIT_MAX) || 30;
@@ -36,7 +37,7 @@ function orderRateLimiter(req, res, next) {
 }
 
 // GET /api/orders - list all orders
-router.get('/', (req, res) => {
+router.get('/', requireAdminAuth, (req, res) => {
   try {
     const orders = dataManager.getOrders();
     res.json({
@@ -54,7 +55,7 @@ router.get('/', (req, res) => {
 });
 
 // GET /api/orders/:id - get single order
-router.get('/:id', (req, res) => {
+router.get('/:id', requireAdminAuth, (req, res) => {
   try {
     const order = dataManager.getOrderById(req.params.id);
     if (!order) {
@@ -94,7 +95,7 @@ router.post('/', orderRateLimiter, (req, res) => {
 });
 
 // PUT /api/orders/:id/status - update order status
-router.put('/:id/status', (req, res) => {
+router.put('/:id/status', requireAdminAuth, (req, res) => {
   try {
     const { status } = req.body;
     if (!status) {

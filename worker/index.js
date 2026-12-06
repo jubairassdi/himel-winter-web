@@ -27,6 +27,140 @@ const ORDER_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const ORDER_RATE_LIMIT_MAX = 30;
 const orderRateLimitStore = new Map();
 
+const LOGIN_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const LOGIN_RATE_LIMIT_MAX = 20;
+const loginRateLimitStore = new Map();
+const ADMIN_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+
+function getAdminPassword(env) {
+  return (env && env.ADMIN_PASSWORD) ? String(env.ADMIN_PASSWORD) : '10594042';
+}
+
+function getTokenSecret(env) {
+  const extra = (env && env.ADMIN_TOKEN_SECRET) ? String(env.ADMIN_TOKEN_SECRET) : 'himel-winter-admin-secret';
+  return `himel-admin-token-v1:${extra}:${getAdminPassword(env)}`;
+}
+
+function toBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(str) {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function verifyAdminPassword(provided, env) {
+  if (typeof provided !== 'string' || provided.length === 0) return false;
+  const enc = new TextEncoder();
+  const [expectedHash, providedHash] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(getAdminPassword(env))),
+    crypto.subtle.digest('SHA-256', enc.encode(provided))
+  ]);
+  const a = new Uint8Array(expectedHash);
+  const b = new Uint8Array(providedHash);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+async function importHmacKey(secret, usages) {
+  const enc = new TextEncoder();
+  return crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    usages
+  );
+}
+
+async function createAdminToken(env, ttlMs = ADMIN_TOKEN_TTL_MS) {
+  const now = Date.now();
+  const payload = {
+    role: 'admin',
+    iat: now,
+    exp: now + ttlMs
+  };
+  const enc = new TextEncoder();
+  const payloadB64 = toBase64Url(enc.encode(JSON.stringify(payload)));
+  const key = await importHmacKey(getTokenSecret(env), ['sign']);
+  const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(payloadB64));
+  const sigB64 = toBase64Url(new Uint8Array(sigBuf));
+  return {
+    token: `${payloadB64}.${sigB64}`,
+    expiresAt: new Date(payload.exp).toISOString()
+  };
+}
+
+async function verifyAdminToken(token, env) {
+  if (typeof token !== 'string' || !token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [payloadB64, sigB64] = parts;
+  try {
+    const enc = new TextEncoder();
+    const sigBytes = fromBase64Url(sigB64);
+    const key = await importHmacKey(getTokenSecret(env), ['verify']);
+    const valid = await crypto.subtle.verify('HMAC', key, sigBytes, enc.encode(payloadB64));
+    if (!valid) return null;
+    const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
+    if (!payload || payload.role !== 'admin') return null;
+    if (typeof payload.exp !== 'number' || payload.exp <= Date.now()) return null;
+    return payload;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function requireWorkerAdminAuth(request, env, jsonResponse) {
+  const authHeader = request.headers.get('Authorization') || '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match ? match[1].trim() : '';
+  const payload = await verifyAdminToken(token, env);
+  if (!payload) {
+    return jsonResponse({
+      success: false,
+      message: 'অননুমোদিত অ্যাক্সেস। অনুগ্রহ করে অ্যাডমিন পাসওয়ার্ড দিয়ে লগইন করুন।'
+    }, 401);
+  }
+  return null;
+}
+
+function checkLoginRateLimit(ipKey) {
+  const now = Date.now();
+  const windowStart = now - LOGIN_RATE_LIMIT_WINDOW_MS;
+  let timestamps = loginRateLimitStore.get(ipKey) || [];
+  timestamps = timestamps.filter(ts => ts > windowStart);
+  if (timestamps.length >= LOGIN_RATE_LIMIT_MAX) {
+    loginRateLimitStore.set(ipKey, timestamps);
+    const oldest = timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + LOGIN_RATE_LIMIT_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+  timestamps.push(now);
+  loginRateLimitStore.set(ipKey, timestamps);
+  if (loginRateLimitStore.size > 1000) {
+    for (const [key, list] of loginRateLimitStore.entries()) {
+      const active = list.filter(ts => ts > windowStart);
+      if (active.length === 0) loginRateLimitStore.delete(key);
+      else loginRateLimitStore.set(key, active);
+    }
+  }
+  return { allowed: true };
+}
+
 function checkOrderRateLimit(ipKey) {
   const now = Date.now();
   const windowStart = now - ORDER_RATE_LIMIT_WINDOW_MS;
@@ -242,7 +376,7 @@ function isAllowedOrigin(origin, requestOrigin) {
 function getCorsHeaders(origin, requestOrigin) {
   const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Vary': 'Origin'
   };
   if (origin && isAllowedOrigin(origin, requestOrigin)) {
@@ -303,6 +437,70 @@ export default {
             timestamp: new Date().toISOString(),
             service: 'Himel Winter Clothing API',
             database: 'cloudflare-d1'
+          });
+        }
+
+        // POST /api/admin/login
+        if (path === '/api/admin/login' && request.method === 'POST') {
+          const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'local';
+          const rateCheck = checkLoginRateLimit(clientIp.split(',')[0].trim());
+          if (!rateCheck.allowed) {
+            return jsonResponse({
+              success: false,
+              message: 'অনেক বেশি লগইন চেষ্টা করা হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।'
+            }, 429, { 'Retry-After': String(rateCheck.retryAfterSec) });
+          }
+
+          const body = await parseJsonBody(request);
+          const password = body && body.password;
+          if (typeof password !== 'string' || password.trim() === '') {
+            return jsonResponse({
+              success: false,
+              message: 'অনুগ্রহ করে অ্যাডমিন পাসওয়ার্ড প্রদান করুন।'
+            }, 400);
+          }
+
+          const ok = await verifyAdminPassword(password, env);
+          if (!ok) {
+            return jsonResponse({
+              success: false,
+              message: 'ভুল পাসওয়ার্ড। অনুগ্রহ করে সঠিক অ্যাডমিন পাসওয়ার্ড দিন।'
+            }, 401);
+          }
+
+          const { token, expiresAt } = await createAdminToken(env);
+          return jsonResponse({
+            success: true,
+            message: 'লগইন সফল হয়েছে!',
+            token,
+            expiresAt
+          });
+        }
+
+        // GET /api/admin/verify
+        if (path === '/api/admin/verify' && request.method === 'GET') {
+          const authHeader = request.headers.get('Authorization') || '';
+          const match = authHeader.match(/^Bearer\s+(.+)$/i);
+          const token = match ? match[1].trim() : '';
+          const payload = await verifyAdminToken(token, env);
+          if (!payload) {
+            return jsonResponse({
+              success: false,
+              message: 'অননুমোদিত অ্যাক্সেস। অনুগ্রহ করে অ্যাডমিন পাসওয়ার্ড দিয়ে লগইন করুন।'
+            }, 401);
+          }
+          return jsonResponse({
+            success: true,
+            authenticated: true,
+            expiresAt: new Date(payload.exp).toISOString()
+          });
+        }
+
+        // POST /api/admin/logout
+        if (path === '/api/admin/logout' && request.method === 'POST') {
+          return jsonResponse({
+            success: true,
+            message: 'সফলভাবে লগআউট হয়েছে।'
           });
         }
 
@@ -368,6 +566,8 @@ export default {
 
         // POST /api/products
         if (path === '/api/products' && request.method === 'POST') {
+          const authErr = await requireWorkerAdminAuth(request, env, jsonResponse);
+          if (authErr) return authErr;
           const body = await parseJsonBody(request);
           const { name, price, salePrice, stock } = body;
 
@@ -450,6 +650,8 @@ export default {
           }
 
           if (request.method === 'PUT') {
+            const authErr = await requireWorkerAdminAuth(request, env, jsonResponse);
+            if (authErr) return authErr;
             const existingRow = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(prodId).first();
             if (!existingRow) {
               return jsonResponse({ success: false, message: 'হালনাগাদ করার জন্য পণ্যটি পাওয়া যায়নি।' }, 404);
@@ -544,6 +746,8 @@ export default {
           }
 
           if (request.method === 'DELETE') {
+            const authErr = await requireWorkerAdminAuth(request, env, jsonResponse);
+            if (authErr) return authErr;
             const res = await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(prodId).run();
             const changes = res?.meta?.changes ?? 0;
             if (changes === 0) {
@@ -555,6 +759,8 @@ export default {
 
         // GET /api/orders
         if (path === '/api/orders' && request.method === 'GET') {
+          const authErr = await requireWorkerAdminAuth(request, env, jsonResponse);
+          if (authErr) return authErr;
           const { results: orderRows } = await env.DB.prepare('SELECT * FROM orders ORDER BY createdAt DESC').all();
           const { results: itemRows } = await env.DB.prepare('SELECT * FROM order_items ORDER BY id ASC').all();
           const itemsByOrder = {};
@@ -758,6 +964,8 @@ export default {
         // GET /api/orders/:id
         const orderMatch = path.match(/^\/api\/orders\/([^/]+)$/);
         if (orderMatch && request.method === 'GET') {
+          const authErr = await requireWorkerAdminAuth(request, env, jsonResponse);
+          if (authErr) return authErr;
           const orderId = decodeURIComponent(orderMatch[1]);
           const orderRow = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first();
           if (!orderRow) {
@@ -770,6 +978,8 @@ export default {
         // PUT /api/orders/:id/status
         const orderStatusMatch = path.match(/^\/api\/orders\/([^/]+)\/status$/);
         if (orderStatusMatch && request.method === 'PUT') {
+          const authErr = await requireWorkerAdminAuth(request, env, jsonResponse);
+          if (authErr) return authErr;
           const orderId = decodeURIComponent(orderStatusMatch[1]);
           const body = await parseJsonBody(request);
           const { status } = body;
@@ -858,6 +1068,8 @@ export default {
 
         // GET /api/stats
         if (path === '/api/stats' && request.method === 'GET') {
+          const authErr = await requireWorkerAdminAuth(request, env, jsonResponse);
+          if (authErr) return authErr;
           const prodStats = await env.DB.prepare(`
             SELECT COUNT(*) AS totalProducts, COALESCE(SUM(stock), 0) AS totalStockCount FROM products
           `).first();

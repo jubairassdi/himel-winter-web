@@ -9,12 +9,129 @@ const Admin = {
   products: [],
   editingProductId: null,
   isProcessingImage: false,
+  isAuthenticated: false,
 
   async init() {
     this.bindEvents();
+    const token = Api.getAdminToken ? Api.getAdminToken() : '';
+    if (!token) {
+      this.showLoginScreen();
+      return;
+    }
+
+    try {
+      await Api.verifyAdminSession();
+      this.showDashboard();
+      await this.loadDashboardData();
+    } catch (err) {
+      if (Api.clearAdminToken) Api.clearAdminToken();
+      this.showLoginScreen();
+    }
+  },
+
+  async loadDashboardData() {
     await this.loadOrders();
+    if (!this.isAuthenticated) return;
     await this.loadProducts();
+    if (!this.isAuthenticated) return;
     await this.loadStats();
+  },
+
+  showLoginScreen(errorMsg = '') {
+    this.isAuthenticated = false;
+    const loginScreen = document.getElementById('adminLoginScreen');
+    const dashboardWrap = document.getElementById('adminDashboardWrap');
+    const errorEl = document.getElementById('adminLoginError');
+    const passwordInput = document.getElementById('adminPasswordInput');
+
+    if (dashboardWrap) dashboardWrap.style.display = 'none';
+    if (loginScreen) loginScreen.style.display = 'flex';
+    if (errorEl) {
+      if (errorMsg) {
+        errorEl.textContent = errorMsg;
+        errorEl.style.display = 'block';
+      } else {
+        errorEl.textContent = '';
+        errorEl.style.display = 'none';
+      }
+    }
+    if (passwordInput) {
+      passwordInput.value = '';
+      passwordInput.focus();
+    }
+  },
+
+  showDashboard() {
+    this.isAuthenticated = true;
+    const loginScreen = document.getElementById('adminLoginScreen');
+    const dashboardWrap = document.getElementById('adminDashboardWrap');
+    const errorEl = document.getElementById('adminLoginError');
+
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.style.display = 'none';
+    }
+    if (loginScreen) loginScreen.style.display = 'none';
+    if (dashboardWrap) dashboardWrap.style.display = 'block';
+  },
+
+  handleUnauthorized(message) {
+    if (!this.isAuthenticated) return;
+    this.orders = [];
+    this.products = [];
+    this.stats = null;
+    this.closeModal();
+    this.showLoginScreen(message || 'সেশন মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।');
+    if (window.showToast) {
+      window.showToast('সেশন মেয়াদ শেষ হয়েছে। আবার লগইন করুন।', 'error');
+    }
+  },
+
+  async handleLoginSubmit(e) {
+    e.preventDefault();
+    const passwordInput = document.getElementById('adminPasswordInput');
+    const errorEl = document.getElementById('adminLoginError');
+    const submitBtn = document.getElementById('btnAdminLogin');
+    const password = passwordInput ? passwordInput.value : '';
+
+    if (!password) {
+      if (errorEl) {
+        errorEl.textContent = 'অনুগ্রহ করে অ্যাডমিন পাসওয়ার্ড দিন।';
+        errorEl.style.display = 'block';
+      }
+      return;
+    }
+
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.style.display = 'none';
+    }
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      await Api.adminLogin(password);
+      if (passwordInput) passwordInput.value = '';
+      this.showDashboard();
+      if (window.showToast) window.showToast('অ্যাডমিন প্যানেলে স্বাগতম!', 'success');
+      await this.loadDashboardData();
+    } catch (err) {
+      if (errorEl) {
+        errorEl.textContent = (err && err.message) || 'ভুল পাসওয়ার্ড। অনুগ্রহ করে আবার চেষ্টা করুন।';
+        errorEl.style.display = 'block';
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  },
+
+  async logout() {
+    if (Api.adminLogout) await Api.adminLogout();
+    this.orders = [];
+    this.products = [];
+    this.stats = null;
+    this.closeModal();
+    this.showLoginScreen();
+    if (window.showToast) window.showToast('সফলভাবে লগআউট হয়েছে।', 'info');
   },
 
   async loadStats() {
@@ -717,6 +834,30 @@ const Admin = {
   },
 
   bindEvents() {
+    if (this._eventsBound) return;
+    this._eventsBound = true;
+
+    // Login form & Logout button
+    const loginForm = document.getElementById('adminLoginForm');
+    if (loginForm) {
+      loginForm.addEventListener('submit', (e) => this.handleLoginSubmit(e));
+    }
+
+    const btnTogglePassword = document.getElementById('btnTogglePassword');
+    const adminPasswordInput = document.getElementById('adminPasswordInput');
+    if (btnTogglePassword && adminPasswordInput) {
+      btnTogglePassword.addEventListener('click', () => {
+        const isPassword = adminPasswordInput.type === 'password';
+        adminPasswordInput.type = isPassword ? 'text' : 'password';
+        btnTogglePassword.setAttribute('aria-label', isPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন');
+      });
+    }
+
+    const btnLogout = document.getElementById('btnAdminLogout');
+    if (btnLogout) {
+      btnLogout.addEventListener('click', () => this.logout());
+    }
+
     // Tabs
     const tabOrders = document.getElementById('tabBtnOrders');
     const tabProducts = document.getElementById('tabBtnProducts');

@@ -15,6 +15,58 @@
 </head>
 <body class="admin-body">
 
+  <!-- Admin Login Screen (Shown until authenticated) -->
+  <section id="adminLoginScreen" class="admin-login-screen">
+    <div class="admin-login-card">
+      <div class="admin-login-brand">
+        <div class="brand-icon">H</div>
+        <div>
+          <span style="font-weight:800; color:#0f172a;">HIMEL</span>
+          <span style="color:#0284c7; font-weight:800;">ADMIN</span>
+        </div>
+      </div>
+
+      <div class="admin-login-lock-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+
+      <h1 class="admin-login-title">অ্যাডমিন প্যানেল লগইন</h1>
+      <p class="admin-login-subtitle">ড্যাশবোর্ড পরিচালনা করতে অনুগ্রহ করে আপনার অ্যাডমিন পাসওয়ার্ড দিন।</p>
+
+      <form id="adminLoginForm" class="admin-login-form">
+        <div class="form-group">
+          <label class="form-label" for="adminPasswordInput">অ্যাডমিন পাসওয়ার্ড <span class="required">*</span></label>
+          <div class="admin-password-wrap">
+            <input
+              type="password"
+              id="adminPasswordInput"
+              class="form-input admin-password-input"
+              placeholder="অ্যাডমিন পাসওয়ার্ড লিখুন"
+              autocomplete="current-password"
+              required
+            >
+            <button type="button" id="btnTogglePassword" class="btn-toggle-password" aria-label="পাসওয়ার্ড দেখুন বা লুকান" title="পাসওয়ার্ড দেখুন">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="adminLoginError" class="admin-login-error" role="alert" style="display:none;"></div>
+
+        <button type="submit" id="btnAdminLogin" class="btn-admin-login">
+          <span>লগইন করুন</span>
+        </button>
+      </form>
+
+      <div class="admin-login-footer">
+        <a href="index.html" class="admin-login-back-link">কাস্টমার স্টোরে ফিরে যান</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Authenticated Admin Dashboard -->
+  <div id="adminDashboardWrap" style="display:none;">
+
   <!-- Admin Header -->
   <header class="admin-header">
     <div class="container admin-nav">
@@ -31,6 +83,9 @@
         <a href="index.html" class="btn-back-store">
           <span>কাস্টমার স্টোরে ফিরে যান</span>
         </a>
+        <button type="button" id="btnAdminLogout" class="btn-admin-logout">
+          <span>লগআউট</span>
+        </button>
       </div>
     </div>
   </header>
@@ -171,6 +226,8 @@
     </section>
 
   </main>
+
+  </div><!-- /#adminDashboardWrap -->
 
   <!-- Modal Backdrop -->
   <div id="adminModalBackdrop" class="modal-backdrop"></div>

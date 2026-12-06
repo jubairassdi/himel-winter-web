@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const dataManager = require('../dataManager');
+const { requireAdminAuth } = require('../middleware/adminAuth');
 
 // GET /api/stats - get dashboard metrics
-router.get('/', (req, res) => {
+router.get('/', requireAdminAuth, (req, res) => {
   try {
     const stats = dataManager.getStats();
     res.json({

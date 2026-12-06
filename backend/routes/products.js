@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const dataManager = require('../dataManager');
+const { requireAdminAuth } = require('../middleware/adminAuth');
 
 // GET /api/products - list all products with optional filters
 router.get('/', (req, res) => {
@@ -52,7 +53,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/products - create new product
-router.post('/', (req, res) => {
+router.post('/', requireAdminAuth, (req, res) => {
   try {
     const { name, price, salePrice, stock } = req.body;
     if (!name || String(name).trim() === '') {
@@ -120,7 +121,7 @@ router.post('/', (req, res) => {
 });
 
 // PUT /api/products/:id - update product
-router.put('/:id', (req, res) => {
+router.put('/:id', requireAdminAuth, (req, res) => {
   try {
     const existing = dataManager.getProductById(req.params.id);
     if (!existing) {
@@ -209,7 +210,7 @@ router.put('/:id', (req, res) => {
 });
 
 // DELETE /api/products/:id - delete product
-router.delete('/:id', (req, res) => {
+router.delete('/:id', requireAdminAuth, (req, res) => {
   try {
     const deleted = dataManager.deleteProduct(req.params.id);
     if (!deleted) {

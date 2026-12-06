@@ -517,10 +517,54 @@ window.showToast = function(message, type = "info") {
 };
 
 const API_BASE = "/api";
+const ADMIN_TOKEN_STORAGE_KEY = "himel_admin_token";
 
 const Api = {
+  _adminToken: "",
+
+  getAdminToken() {
+    if (this._adminToken) return this._adminToken;
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        const saved = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || "";
+        this._adminToken = saved;
+        return saved;
+      }
+    } catch (_) {
+      // Ignore storage access errors
+    }
+    return "";
+  },
+
+  setAdminToken(token) {
+    this._adminToken = token ? String(token) : "";
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        if (this._adminToken) {
+          sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, this._adminToken);
+        } else {
+          sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+        }
+      }
+    } catch (_) {
+      // Ignore storage access errors
+    }
+  },
+
+  clearAdminToken() {
+    this.setAdminToken("");
+  },
+
+  getAdminAuthHeaders(extraHeaders = {}) {
+    const token = this.getAdminToken();
+    return token
+      ? { ...extraHeaders, Authorization: "Bearer " + token }
+      : { ...extraHeaders };
+  },
+
   async _fetchJson(url, options = {}, defaultErrorMsg = "অনুরোধ সম্পন্ন করা যায়নি।") {
-    const res = await fetch(url, options);
+    const { skipAuthReset, ...fetchOptions } = options || {};
+    const res = await fetch(url, fetchOptions);
     const contentType = res.headers && typeof res.headers.get === "function"
       ? (res.headers.get("content-type") || "").toLowerCase()
       : "";
@@ -537,13 +581,55 @@ const Api = {
     } catch (parseErr) {
       const err = new Error(defaultErrorMsg);
       err.isStaticFallback = res.ok;
+      err.status = res.status;
       throw err;
     }
 
     if (!res.ok) {
-      throw new Error((data && data.message) || defaultErrorMsg);
+      const err = new Error((data && data.message) || defaultErrorMsg);
+      err.status = res.status;
+      if (res.status === 401 && !skipAuthReset) {
+        this.clearAdminToken();
+        if (typeof window !== "undefined" && window.Admin && typeof window.Admin.handleUnauthorized === "function") {
+          window.Admin.handleUnauthorized(err.message);
+        }
+      }
+      throw err;
     }
     return data;
+  },
+
+  async adminLogin(password) {
+    const res = await this._fetchJson(API_BASE + "/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+      skipAuthReset: true
+    }, "লগইন ব্যর্থ হয়েছে।");
+    if (res && res.token) {
+      this.setAdminToken(res.token);
+    }
+    return res;
+  },
+
+  async verifyAdminSession() {
+    return this._fetchJson(API_BASE + "/admin/verify", {
+      headers: this.getAdminAuthHeaders(),
+      skipAuthReset: true
+    }, "সেশন যাচাই করা যায়নি।");
+  },
+
+  async adminLogout() {
+    const headers = this.getAdminAuthHeaders();
+    this.clearAdminToken();
+    try {
+      await fetch(API_BASE + "/admin/logout", {
+        method: "POST",
+        headers
+      });
+    } catch (_) {
+      // Best-effort logout notification
+    }
   },
 
   async getProducts(params = {}) {
@@ -566,7 +652,7 @@ const Api = {
   async createProduct(productData) {
     return this._fetchJson(API_BASE + "/products", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: this.getAdminAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(productData)
     }, "পণ্য সংরক্ষণ করা যায়নি।");
   },
@@ -574,19 +660,22 @@ const Api = {
   async updateProduct(id, productData) {
     return this._fetchJson(API_BASE + "/products/" + id, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: this.getAdminAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(productData)
     }, "পণ্য আপডেট করা যায়নি।");
   },
 
   async deleteProduct(id) {
     return this._fetchJson(API_BASE + "/products/" + id, {
-      method: "DELETE"
+      method: "DELETE",
+      headers: this.getAdminAuthHeaders()
     }, "পণ্য ডিলিট করা যায়নি।");
   },
 
   async getOrders() {
-    return this._fetchJson(API_BASE + "/orders", {}, "অর্ডার লোড করা যায়নি।");
+    return this._fetchJson(API_BASE + "/orders", {
+      headers: this.getAdminAuthHeaders()
+    }, "অর্ডার লোড করা যায়নি।");
   },
 
   async createOrder(orderPayload) {
@@ -600,13 +689,15 @@ const Api = {
   async updateOrderStatus(id, status) {
     return this._fetchJson(API_BASE + "/orders/" + id + "/status", {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: this.getAdminAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ status })
     }, "স্ট্যাটাস আপডেট করা যায়নি।");
   },
 
   async getStats() {
-    return this._fetchJson(API_BASE + "/stats", {}, "পরিসংখ্যান পাওয়া যায়নি।");
+    return this._fetchJson(API_BASE + "/stats", {
+      headers: this.getAdminAuthHeaders()
+    }, "পরিসংখ্যান পাওয়া যায়নি।");
   }
 };
 

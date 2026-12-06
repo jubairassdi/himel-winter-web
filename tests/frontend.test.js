@@ -693,4 +693,176 @@ describe('Frontend Delivery and Static Assets', () => {
     assert.ok(!adminJs.includes("this.dataset.fallback='2';if(window.HIMALAYAN_JACKET_DATA_URL)"), 'admin.js must guard HIMALAYAN_JACKET_DATA_URL fallback to prod-1/himalayan-jacket only');
     assert.ok(headersFile.includes('must-revalidate'), '_headers must revalidate /js/* and /css/* so stale JS is not served');
   });
+
+  test('Admin panel has login screen, logout button, hidden dashboard by default, and never exposes password in frontend', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const frontendDir = path.join(__dirname, '..', 'frontend');
+
+    const filesToScan = [
+      path.join(frontendDir, 'admin.html'),
+      path.join(frontendDir, 'index.html'),
+      path.join(frontendDir, 'js', 'admin.js'),
+      path.join(frontendDir, 'js', 'api.js'),
+      path.join(frontendDir, 'js', 'app.js'),
+      path.join(frontendDir, 'js', 'cart.js'),
+      path.join(frontendDir, 'js', 'checkout.js'),
+      path.join(frontendDir, 'css', 'admin.css'),
+      path.join(frontendDir, 'css', 'style.css')
+    ];
+
+    for (const f of filesToScan) {
+      const content = fs.readFileSync(f, 'utf8');
+      assert.ok(!content.includes('10594042'), `Frontend file ${path.basename(f)} must NEVER expose the admin password`);
+    }
+
+    const adminHtml = fs.readFileSync(path.join(frontendDir, 'admin.html'), 'utf8');
+    assert.ok(adminHtml.includes('id="adminLoginScreen"'));
+    assert.ok(adminHtml.includes('id="adminLoginForm"'));
+    assert.ok(adminHtml.includes('id="adminPasswordInput"'));
+    assert.ok(adminHtml.includes('id="btnAdminLogin"'));
+    assert.ok(adminHtml.includes('id="btnAdminLogout"'));
+    assert.ok(adminHtml.includes('id="adminDashboardWrap" style="display:none;"'));
+  });
+
+  test('Admin.init gates dashboard behind login, attaches Bearer token after login, and clears session on logout', async () => {
+    const apiRes = await fetch(`${baseUrl}/js/api.js`);
+    const apiCode = await apiRes.text();
+    const adminRes = await fetch(`${baseUrl}/js/admin.js`);
+    const adminCode = await adminRes.text();
+
+    const elements = {
+      adminLoginScreen: { style: { display: 'flex' } },
+      adminDashboardWrap: { style: { display: 'none' } },
+      adminLoginError: { style: { display: 'none' }, textContent: '' },
+      adminPasswordInput: { value: '', type: 'password', focus: () => {} },
+      btnAdminLogin: { disabled: false },
+      ordersTableBody: { innerHTML: '' },
+      productsTableBody: { innerHTML: '' }
+    };
+
+    const storageMap = new Map();
+    const fetchCalls = [];
+    const mockFetch = async (url, opts = {}) => {
+      fetchCalls.push({ url, opts });
+      if (url === '/api/admin/login') {
+        const body = JSON.parse(opts.body || '{}');
+        if (body.password === '10594042') {
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ success: true, token: 'mock.jwt.token' })
+          };
+        }
+        return {
+          ok: false,
+          status: 401,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ success: false, message: 'ভুল পাসওয়ার্ড।' })
+        };
+      }
+      if (url === '/api/admin/logout') {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ success: true })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ success: true, data: url.includes('stats') ? {} : [] })
+      };
+    };
+
+    const sandbox = {
+      window: {
+        addEventListener: () => {},
+        showToast: () => {},
+        location: { protocol: 'http:' }
+      },
+      document: {
+        readyState: 'loading',
+        addEventListener: () => {},
+        getElementById: (id) => elements[id] || null,
+        querySelectorAll: () => [],
+        body: { style: {} }
+      },
+      sessionStorage: {
+        getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+        setItem: (k, v) => storageMap.set(k, String(v)),
+        removeItem: (k) => storageMap.delete(k)
+      },
+      fetch: mockFetch,
+      setTimeout
+    };
+
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    sandbox.window.window = sandbox.window;
+    vm.runInContext(apiCode, sandbox);
+    sandbox.window.showToast = () => {};
+    vm.runInContext(adminCode, sandbox);
+
+    // 1. Init without token shows login screen and does not fetch orders/stats
+    await sandbox.window.Admin.init();
+    assert.strictEqual(sandbox.window.Admin.isAuthenticated, false);
+    assert.strictEqual(elements.adminLoginScreen.style.display, 'flex');
+    assert.strictEqual(elements.adminDashboardWrap.style.display, 'none');
+    assert.strictEqual(fetchCalls.length, 0);
+
+    // 2. Wrong password keeps login screen and shows error
+    elements.adminPasswordInput.value = 'wrongpass';
+    await sandbox.window.Admin.handleLoginSubmit({ preventDefault: () => {} });
+    assert.strictEqual(sandbox.window.Admin.isAuthenticated, false);
+    assert.strictEqual(elements.adminLoginError.style.display, 'block');
+    assert.ok(elements.adminLoginError.textContent.includes('ভুল পাসওয়ার্ড'));
+
+    // 3. Valid password logs in, shows dashboard, and sends Bearer token on admin calls
+    elements.adminPasswordInput.value = '10594042';
+    await sandbox.window.Admin.handleLoginSubmit({ preventDefault: () => {} });
+    assert.strictEqual(sandbox.window.Admin.isAuthenticated, true);
+    assert.strictEqual(elements.adminLoginScreen.style.display, 'none');
+    assert.strictEqual(elements.adminDashboardWrap.style.display, 'block');
+    assert.strictEqual(storageMap.get('himel_admin_token'), 'mock.jwt.token');
+
+    const ordersCall = fetchCalls.find(c => c.url === '/api/orders');
+    const statsCall = fetchCalls.find(c => c.url === '/api/stats');
+    assert.ok(ordersCall && ordersCall.opts.headers.Authorization === 'Bearer mock.jwt.token');
+    assert.ok(statsCall && statsCall.opts.headers.Authorization === 'Bearer mock.jwt.token');
+
+    // 4. Logout clears token and returns to login screen
+    await sandbox.window.Admin.logout();
+    assert.strictEqual(sandbox.window.Admin.isAuthenticated, false);
+    assert.strictEqual(storageMap.has('himel_admin_token'), false);
+    assert.strictEqual(elements.adminLoginScreen.style.display, 'flex');
+    assert.strictEqual(elements.adminDashboardWrap.style.display, 'none');
+
+    // 5. 401 on /api/orders during loadDashboardData logs out and aborts subsequent loads
+    sandbox.window.Api.setAdminToken('expired.token');
+    sandbox.window.Admin.showDashboard();
+    const before401Count = fetchCalls.length;
+    const origMockFetch = sandbox.fetch;
+    sandbox.fetch = async (url, opts) => {
+      fetchCalls.push({ url, opts });
+      if (url === '/api/orders') {
+        return {
+          ok: false,
+          status: 401,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ success: false, message: 'Session expired' })
+        };
+      }
+      return origMockFetch(url, opts);
+    };
+    await sandbox.window.Admin.loadDashboardData();
+    const after401Calls = fetchCalls.slice(before401Count).map(c => c.url);
+    assert.deepStrictEqual(after401Calls, ['/api/orders'], 'Must stop loadDashboardData immediately after 401');
+    assert.strictEqual(sandbox.window.Admin.isAuthenticated, false);
+    assert.strictEqual(storageMap.has('himel_admin_token'), false);
+    assert.strictEqual(elements.adminLoginScreen.style.display, 'flex');
+  });
 });

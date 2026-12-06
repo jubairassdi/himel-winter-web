@@ -6,6 +6,7 @@ const path = require('path');
 const productsRouter = require('./routes/products');
 const ordersRouter = require('./routes/orders');
 const statsRouter = require('./routes/stats');
+const adminRouter = require('./routes/admin');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -30,7 +31,7 @@ app.use(cors((req, callback) => {
     return callback(null, {
       origin: true,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type']
+      allowedHeaders: ['Content-Type', 'Authorization']
     });
   }
   const err = new Error('অননুমোদিত অরিজিন (CORS origin not allowed)।');
@@ -51,6 +52,7 @@ app.use('/assets', express.static(path.join(rootPath, 'assets')));
 app.use('/images', express.static(path.join(frontendPath, 'assets', 'images')));
 
 // API Routes
+app.use('/api/admin', adminRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/stats', statsRouter);

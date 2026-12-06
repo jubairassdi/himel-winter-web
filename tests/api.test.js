@@ -6,6 +6,7 @@ const { resetData } = require('../backend/dataManager');
 
 let server;
 let baseUrl;
+let adminToken = '';
 
 before(async () => {
   resetData();
@@ -17,6 +18,13 @@ before(async () => {
       resolve();
     });
   });
+  const loginRes = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD || '10594042' })
+  });
+  const loginData = await loginRes.json();
+  adminToken = loginData.token;
 });
 
 after(async () => {
@@ -24,15 +32,26 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-// Helper for HTTP requests
+// Helper for HTTP requests (public / unauthenticated)
 async function request(path, options = {}) {
   const url = `${baseUrl}${path}`;
   const response = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
   });
   const data = await response.json().catch(() => null);
   return { status: response.status, data };
+}
+
+// Helper for authenticated admin HTTP requests
+async function adminRequest(path, options = {}) {
+  return request(path, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${adminToken}`,
+      ...(options.headers || {})
+    }
+  });
 }
 
 describe('Health Check API', () => {
@@ -89,14 +108,14 @@ describe('Products API', () => {
 
   test('POST /api/products creates new product and validates input', async () => {
     // Missing name
-    const failRes = await request('/api/products', {
+    const failRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ price: 1500 })
     });
     assert.strictEqual(failRes.status, 400);
 
     // Valid product
-    const createRes = await request('/api/products', {
+    const createRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'টেস্ট উইন্টার জ্যাকেট',
@@ -115,7 +134,7 @@ describe('Products API', () => {
     const createdId = createRes.data.data.id;
 
     // PUT /api/products/:id updates product
-    const updateRes = await request(`/api/products/${createdId}`, {
+    const updateRes = await adminRequest(`/api/products/${createdId}`, {
       method: 'PUT',
       body: JSON.stringify({
         price: 2700,
@@ -127,7 +146,7 @@ describe('Products API', () => {
     assert.strictEqual(updateRes.data.data.stock, 15);
 
     // DELETE /api/products/:id
-    const deleteRes = await request(`/api/products/${createdId}`, {
+    const deleteRes = await adminRequest(`/api/products/${createdId}`, {
       method: 'DELETE'
     });
     assert.strictEqual(deleteRes.status, 200);
@@ -136,35 +155,35 @@ describe('Products API', () => {
 
   test('POST /api/products validates price, salePrice and stock edge cases', async () => {
     // Negative price
-    const negPrice = await request('/api/products', {
+    const negPrice = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'Neg Price Product', price: -500 })
     });
     assert.strictEqual(negPrice.status, 400);
 
     // salePrice > price
-    const highSalePrice = await request('/api/products', {
+    const highSalePrice = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'Invalid Discount', price: 1000, salePrice: 1500 })
     });
     assert.strictEqual(highSalePrice.status, 400);
 
     // Negative stock
-    const negStock = await request('/api/products', {
+    const negStock = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'Negative Stock', price: 1000, stock: -5 })
     });
     assert.strictEqual(negStock.status, 400);
 
     // Fractional stock (2.5)
-    const fracStock = await request('/api/products', {
+    const fracStock = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'Fractional Stock', price: 1000, stock: 2.5 })
     });
     assert.strictEqual(fracStock.status, 400);
 
     // Whitespace only name
-    const spaceName = await request('/api/products', {
+    const spaceName = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: '   ', price: 1000 })
     });
@@ -173,28 +192,28 @@ describe('Products API', () => {
 
   test('PUT /api/products/:id validates update inputs', async () => {
     // Attempting empty name
-    const emptyNameRes = await request('/api/products/prod-1', {
+    const emptyNameRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({ name: '   ' })
     });
     assert.strictEqual(emptyNameRes.status, 400);
 
     // Attempting negative price
-    const negPriceRes = await request('/api/products/prod-1', {
+    const negPriceRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({ price: -100 })
     });
     assert.strictEqual(negPriceRes.status, 400);
 
     // Attempting negative stock
-    const negStockRes = await request('/api/products/prod-1', {
+    const negStockRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({ stock: -10 })
     });
     assert.strictEqual(negStockRes.status, 400);
 
     // Attempting fractional stock
-    const fracStockRes = await request('/api/products/prod-1', {
+    const fracStockRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({ stock: 3.5 })
     });
@@ -203,7 +222,7 @@ describe('Products API', () => {
     // Attempting salePrice > existing product price without supplying price
     const p1 = await request('/api/products/prod-1');
     const existingPrice = p1.data.data.price;
-    const excessiveSalePriceRes = await request('/api/products/prod-1', {
+    const excessiveSalePriceRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({ salePrice: existingPrice + 1000 })
     });
@@ -222,7 +241,7 @@ describe('Products API', () => {
 
   test('POST /api/products enforces strict safety rules: rejects female models and human faces', async () => {
     // Attempt female model image URL
-    const femaleRes = await request('/api/products', {
+    const femaleRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'নতুন জ্যাকেট',
@@ -234,7 +253,7 @@ describe('Products API', () => {
     assert.ok(femaleRes.data.message.includes('নিষিদ্ধ'));
 
     // Attempt female keyword in Bengali
-    const femaleBnRes = await request('/api/products', {
+    const femaleBnRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'মহিলাদের স্টাইলিশ হুডি',
@@ -245,7 +264,7 @@ describe('Products API', () => {
     assert.strictEqual(femaleBnRes.status, 400);
 
     // Attempt human face/portrait image URL
-    const faceRes = await request('/api/products', {
+    const faceRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'উইন্টার ওভারকোট',
@@ -257,7 +276,7 @@ describe('Products API', () => {
     assert.ok(faceRes.data.message.includes('নিষিদ্ধ'));
 
     // Attempt disallowed known stock photo ID with female model
-    const stockIdRes = await request('/api/products', {
+    const stockIdRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'কোরিয়ান হুডি',
@@ -268,7 +287,7 @@ describe('Products API', () => {
     assert.strictEqual(stockIdRes.status, 400);
 
     // Attempt female model URL with underscore delimiters
-    const underscoreUrlRes = await request('/api/products', {
+    const underscoreUrlRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'উইন্ডপ্রুফ জ্যাকেট',
@@ -279,7 +298,7 @@ describe('Products API', () => {
     assert.strictEqual(underscoreUrlRes.status, 400);
 
     // Attempt female keyword in English context (e.g. Womens plural)
-    const womensEnRes = await request('/api/products', {
+    const womensEnRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'উইন্টার ওভারকোট',
@@ -291,7 +310,7 @@ describe('Products API', () => {
     assert.strictEqual(womensEnRes.status, 400);
 
     // Attempt female keyword in category
-    const femaleCatRes = await request('/api/products', {
+    const femaleCatRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'শীতের শাল',
@@ -303,7 +322,7 @@ describe('Products API', () => {
     assert.strictEqual(femaleCatRes.status, 400);
 
     // Attempt female keyword in description
-    const femaleDescRes = await request('/api/products', {
+    const femaleDescRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'শীতের মাফলার',
@@ -315,7 +334,7 @@ describe('Products API', () => {
     assert.strictEqual(femaleDescRes.status, 400);
 
     // Attempt face/portrait keywords in product name
-    const faceNameRes = await request('/api/products', {
+    const faceNameRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'Headshot Portrait Model Jacket',
@@ -327,7 +346,7 @@ describe('Products API', () => {
     assert.ok(faceNameRes.data.message.includes('নিষিদ্ধ'));
 
     // Attempt face/portrait keywords in Bengali description
-    const faceDescRes = await request('/api/products', {
+    const faceDescRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'উইন্টার জ্যাকেট',
@@ -340,7 +359,7 @@ describe('Products API', () => {
     assert.ok(faceDescRes.data.message.includes('নিষিদ্ধ'));
 
     // Attempt female keyword in tags
-    const femaleTagsRes = await request('/api/products', {
+    const femaleTagsRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'উলের মাফলার',
@@ -352,7 +371,7 @@ describe('Products API', () => {
     assert.strictEqual(femaleTagsRes.status, 400);
 
     // Attempt face/head keyword in tags
-    const faceTagsRes = await request('/api/products', {
+    const faceTagsRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'উলের সোয়েটার',
@@ -364,7 +383,7 @@ describe('Products API', () => {
     assert.strictEqual(faceTagsRes.status, 400);
 
     // Valid headless clothing image succeeds
-    const validRes = await request('/api/products', {
+    const validRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'প্রিমিয়াম জ্যাকেট',
@@ -377,12 +396,12 @@ describe('Products API', () => {
     assert.strictEqual(validRes.data.success, true);
     assert.strictEqual(validRes.data.data.image, 'assets/images/products/prod-1.jpg');
     if (validRes.data && validRes.data.data && validRes.data.data.id) {
-      await request('/api/products/' + validRes.data.data.id, { method: 'DELETE' });
+      await adminRequest('/api/products/' + validRes.data.data.id, { method: 'DELETE' });
     }
   });
 
   test('PUT /api/products/:id rejects disallowed female and face images on update', async () => {
-    const updateRes = await request('/api/products/prod-1', {
+    const updateRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({
         image: 'https://images.unsplash.com/photo-girl-wearing-jacket.jpg'
@@ -392,7 +411,7 @@ describe('Products API', () => {
     assert.ok(updateRes.data.message.includes('নিষিদ্ধ'));
 
     // Attempt female keyword in nameEn on update
-    const updateNameRes = await request('/api/products/prod-1', {
+    const updateNameRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({
         nameEn: 'Ladies Winter Coat'
@@ -401,7 +420,7 @@ describe('Products API', () => {
     assert.strictEqual(updateNameRes.status, 400);
 
     // Attempt face image with underscore on update
-    const updateFaceRes = await request('/api/products/prod-1', {
+    const updateFaceRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({
         image: 'https://example.com/model_face_portrait.png'
@@ -410,7 +429,7 @@ describe('Products API', () => {
     assert.strictEqual(updateFaceRes.status, 400);
 
     // Attempt female keyword in category on update
-    const updateCatRes = await request('/api/products/prod-1', {
+    const updateCatRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({
         category: 'women-jackets'
@@ -419,7 +438,7 @@ describe('Products API', () => {
     assert.strictEqual(updateCatRes.status, 400);
 
     // Attempt face keyword in description on update
-    const updateDescRes = await request('/api/products/prod-1', {
+    const updateDescRes = await adminRequest('/api/products/prod-1', {
       method: 'PUT',
       body: JSON.stringify({
         description: 'সুন্দর মুখ সহ মডেলের ছবি।'
@@ -440,7 +459,7 @@ describe('Products API', () => {
 
   test('POST/PUT /api/products accepts >100KB JSON payload and preserves 0 for rating and reviewsCount', async () => {
     const bigDesc = 'A'.repeat(150 * 1024);
-    const createRes = await request('/api/products', {
+    const createRes = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({
         name: 'টেস্ট জ্যাকেট',
@@ -457,7 +476,7 @@ describe('Products API', () => {
     assert.strictEqual(createRes.data.data.rating, 0);
     assert.strictEqual(createRes.data.data.reviewsCount, 0);
 
-    const updateRes = await request(`/api/products/${createRes.data.data.id}`, {
+    const updateRes = await adminRequest(`/api/products/${createRes.data.data.id}`, {
       method: 'PUT',
       body: JSON.stringify({ rating: 0, reviewsCount: 0 })
     });
@@ -465,14 +484,14 @@ describe('Products API', () => {
     assert.strictEqual(updateRes.data.data.rating, 0);
     assert.strictEqual(updateRes.data.data.reviewsCount, 0);
 
-    const delRes = await request(`/api/products/${createRes.data.data.id}`, { method: 'DELETE' });
+    const delRes = await adminRequest(`/api/products/${createRes.data.data.id}`, { method: 'DELETE' });
     assert.strictEqual(delRes.status, 200);
   });
 });
 
 describe('Orders API', () => {
   test('GET /api/orders returns orders list', async () => {
-    const res = await request('/api/orders');
+    const res = await adminRequest('/api/orders');
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.success, true);
     assert.ok(Array.isArray(res.data.data));
@@ -520,7 +539,7 @@ describe('Orders API', () => {
     assert.strictEqual(prodAfter.data.data.stock, initialStock - 2);
 
     // Update order status
-    const updateRes = await request(`/api/orders/${orderRes.data.data.id}/status`, {
+    const updateRes = await adminRequest(`/api/orders/${orderRes.data.data.id}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Confirmed' })
     });
@@ -670,7 +689,7 @@ describe('Orders API', () => {
     assert.strictEqual(pAfterOrder.data.data.stock, stock0 - 3);
 
     // Cancel the order -> stock should be restored to stock0
-    const cancelRes = await request(`/api/orders/${orderId}/status`, {
+    const cancelRes = await adminRequest(`/api/orders/${orderId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Cancelled' })
     });
@@ -680,7 +699,7 @@ describe('Orders API', () => {
     assert.strictEqual(pAfterCancel.data.data.stock, stock0);
 
     // Reinstate the order to 'Confirmed' -> stock should be re-deducted to stock0 - 3
-    const reinstateRes = await request(`/api/orders/${orderId}/status`, {
+    const reinstateRes = await adminRequest(`/api/orders/${orderId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Confirmed' })
     });
@@ -692,11 +711,11 @@ describe('Orders API', () => {
 
   test('Reinstating cancelled order performs atomic check: fails gracefully without partial deductions', async () => {
     // Create two products with known stock
-    const p1 = await request('/api/products', {
+    const p1 = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'Atomic Item 1', price: 1000, stock: 5 })
     });
-    const p2 = await request('/api/products', {
+    const p2 = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'Atomic Item 2', price: 1000, stock: 5 })
     });
@@ -717,19 +736,19 @@ describe('Orders API', () => {
     const orderId = orderRes.data.data.id;
 
     // Cancel order -> stocks restore to 5 and 5
-    await request(`/api/orders/${orderId}/status`, {
+    await adminRequest(`/api/orders/${orderId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Cancelled' })
     });
 
     // Artificially deplete stock of id2 to 0
-    await request(`/api/products/${id2}`, {
+    await adminRequest(`/api/products/${id2}`, {
       method: 'PUT',
       body: JSON.stringify({ stock: 0 })
     });
 
     // Attempt to reinstate order -> should fail because id2 lacks stock
-    const failReinstate = await request(`/api/orders/${orderId}/status`, {
+    const failReinstate = await adminRequest(`/api/orders/${orderId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Confirmed' })
     });
@@ -740,13 +759,13 @@ describe('Orders API', () => {
     assert.strictEqual(checkP1.data.data.stock, 5);
 
     // Cleanup temporary products
-    await request(`/api/products/${id1}`, { method: 'DELETE' });
-    await request(`/api/products/${id2}`, { method: 'DELETE' });
+    await adminRequest(`/api/products/${id1}`, { method: 'DELETE' });
+    await adminRequest(`/api/products/${id2}`, { method: 'DELETE' });
   });
 
   test('Rapid concurrent orders on low stock item do not oversell', async () => {
     // Create temporary product with stock = 1
-    const pCreate = await request('/api/products', {
+    const pCreate = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'Race Test Jacket', price: 1500, stock: 1 })
     });
@@ -777,12 +796,12 @@ describe('Orders API', () => {
     assert.strictEqual(pFinal.data.data.stock, 0);
 
     // Clean up
-    await request(`/api/products/${tempProdId}`, { method: 'DELETE' });
+    await adminRequest(`/api/products/${tempProdId}`, { method: 'DELETE' });
   });
 
   test('Reinstating cancelled order with duplicate items of same product aggregates stock requirement and prevents negative stock', async () => {
     // Create product with stock = 4
-    const pCreate = await request('/api/products', {
+    const pCreate = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'Multi Variant Stock Test', price: 1200, stock: 4 })
     });
@@ -807,7 +826,7 @@ describe('Orders API', () => {
     assert.strictEqual(pCheck0.data.data.stock, 0);
 
     // Cancel order -> stock restored to 4
-    await request(`/api/orders/${orderId}/status`, {
+    await adminRequest(`/api/orders/${orderId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Cancelled' })
     });
@@ -815,13 +834,13 @@ describe('Orders API', () => {
     assert.strictEqual(pCheckRestored.data.data.stock, 4);
 
     // Deplete stock to 3 (which is greater than single item qty 2, but LESS than total needed 4)
-    await request(`/api/products/${pid}`, {
+    await adminRequest(`/api/products/${pid}`, {
       method: 'PUT',
       body: JSON.stringify({ stock: 3 })
     });
 
     // Attempt reinstatement: MUST fail atomically with 400
-    const failReinstate = await request(`/api/orders/${orderId}/status`, {
+    const failReinstate = await adminRequest(`/api/orders/${orderId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Confirmed' })
     });
@@ -832,11 +851,11 @@ describe('Orders API', () => {
     assert.strictEqual(pFinal.data.data.stock, 3);
 
     // Cleanup
-    await request(`/api/products/${pid}`, { method: 'DELETE' });
+    await adminRequest(`/api/products/${pid}`, { method: 'DELETE' });
   });
 
   test('Reinstating cancelled order containing discontinued/deleted product returns 400', async () => {
-    const pCreate = await request('/api/products', {
+    const pCreate = await adminRequest('/api/products', {
       method: 'POST',
       body: JSON.stringify({ name: 'To Be Deleted Jacket', price: 1000, stock: 2 })
     });
@@ -853,16 +872,16 @@ describe('Orders API', () => {
     const orderId = oRes.data.data.id;
 
     // Cancel order
-    await request(`/api/orders/${orderId}/status`, {
+    await adminRequest(`/api/orders/${orderId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Cancelled' })
     });
 
     // Delete product from catalog
-    await request(`/api/products/${pid}`, { method: 'DELETE' });
+    await adminRequest(`/api/products/${pid}`, { method: 'DELETE' });
 
     // Attempt to reinstate order -> should fail because product no longer exists
-    const failRes = await request(`/api/orders/${orderId}/status`, {
+    const failRes = await adminRequest(`/api/orders/${orderId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: 'Confirmed' })
     });
@@ -921,7 +940,7 @@ describe('Orders API', () => {
       '../../etc/passwd'
     ];
     for (const img of unsafeInputs) {
-      const res = await request('/api/products', {
+      const res = await adminRequest('/api/products', {
         method: 'POST',
         body: JSON.stringify({
           name: 'নিরাপদ জ্যাকেট',
@@ -981,7 +1000,7 @@ describe('Orders API', () => {
 
 describe('Stats API', () => {
   test('GET /api/stats returns analytics metrics', async () => {
-    const res = await request('/api/stats');
+    const res = await adminRequest('/api/stats');
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.success, true);
     assert.ok(res.data.data.totalRevenue >= 0);
@@ -996,7 +1015,7 @@ describe('Stats API', () => {
       throw new Error('SENSITIVE_EXPRESS_INTERNAL_DB_PATH');
     };
     try {
-      const res = await request('/api/stats');
+      const res = await adminRequest('/api/stats');
       assert.strictEqual(res.status, 500);
       assert.strictEqual(res.data.success, false);
       assert.strictEqual(res.data.error, undefined);
@@ -1004,5 +1023,124 @@ describe('Stats API', () => {
     } finally {
       dataManager.getStats = origGetStats;
     }
+  });
+});
+
+describe('Admin Authentication & Authorization (Express)', () => {
+  test('Protected admin routes reject unauthenticated requests with 401', async () => {
+    const protectedEndpoints = [
+      { method: 'GET', path: '/api/admin/verify' },
+      { method: 'GET', path: '/api/orders' },
+      { method: 'GET', path: '/api/orders/ORD-NONEXISTENT' },
+      { method: 'PUT', path: '/api/orders/ORD-NONEXISTENT/status', body: { status: 'Confirmed' } },
+      { method: 'GET', path: '/api/stats' },
+      { method: 'POST', path: '/api/products', body: { name: 'Unauthorized', price: 1000 } },
+      { method: 'PUT', path: '/api/products/prod-1', body: { name: 'Unauthorized Update' } },
+      { method: 'DELETE', path: '/api/products/prod-1' }
+    ];
+
+    for (const ep of protectedEndpoints) {
+      const res = await request(ep.path, {
+        method: ep.method,
+        body: ep.body ? JSON.stringify(ep.body) : undefined
+      });
+      assert.strictEqual(res.status, 401, `Expected 401 for unauthenticated ${ep.method} ${ep.path}`);
+      assert.strictEqual(res.data.success, false);
+
+      const badTokenRes = await request(ep.path, {
+        method: ep.method,
+        headers: { Authorization: 'Bearer invalid.tampered.token' },
+        body: ep.body ? JSON.stringify(ep.body) : undefined
+      });
+      assert.strictEqual(badTokenRes.status, 401, `Expected 401 for invalid token on ${ep.method} ${ep.path}`);
+    }
+  });
+
+  test('POST /api/admin/login validates password, supports 10594042, and rejects wrong/empty passwords', async () => {
+    const emptyRes = await request('/api/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ password: '' })
+    });
+    assert.strictEqual(emptyRes.status, 400);
+    assert.strictEqual(emptyRes.data.success, false);
+
+    const wrongRes = await request('/api/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ password: 'wrong-password-123' })
+    });
+    assert.strictEqual(wrongRes.status, 401);
+    assert.strictEqual(wrongRes.data.success, false);
+
+    const okRes = await request('/api/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ password: '10594042' })
+    });
+    assert.strictEqual(okRes.status, 200);
+    assert.strictEqual(okRes.data.success, true);
+    assert.ok(okRes.data.token && typeof okRes.data.token === 'string');
+
+    const verifyRes = await request('/api/admin/verify', {
+      headers: { Authorization: `Bearer ${okRes.data.token}` }
+    });
+    assert.strictEqual(verifyRes.status, 200);
+    assert.strictEqual(verifyRes.data.authenticated, true);
+
+    const logoutRes = await request('/api/admin/logout', { method: 'POST' });
+    assert.strictEqual(logoutRes.status, 200);
+    assert.strictEqual(logoutRes.data.success, true);
+  });
+
+  test('ADMIN_PASSWORD environment variable overrides default password and invalidates old tokens', async () => {
+    const prevEnv = process.env.ADMIN_PASSWORD;
+    process.env.ADMIN_PASSWORD = 'custom-override-pass';
+    try {
+      const oldPassRes = await request('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({ password: '10594042' })
+      });
+      assert.strictEqual(oldPassRes.status, 401);
+
+      const oldTokenVerify = await adminRequest('/api/admin/verify');
+      assert.strictEqual(oldTokenVerify.status, 401);
+
+      const newPassRes = await request('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({ password: 'custom-override-pass' })
+      });
+      assert.strictEqual(newPassRes.status, 200);
+      assert.ok(newPassRes.data.token);
+    } finally {
+      if (prevEnv === undefined) delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = prevEnv;
+    }
+  });
+
+  test('Expired admin token is rejected with 401 and login endpoint enforces rate limit (429)', async () => {
+    const { createAdminToken, verifyAdminToken } = require('../backend/middleware/adminAuth');
+    const expired = createAdminToken(-1000);
+    assert.strictEqual(verifyAdminToken(expired.token), null);
+
+    const verifyRes = await request('/api/admin/verify', {
+      headers: { Authorization: `Bearer ${expired.token}` }
+    });
+    assert.strictEqual(verifyRes.status, 401);
+
+    const statsRes = await request('/api/stats', {
+      headers: { Authorization: `Bearer ${expired.token}` }
+    });
+    assert.strictEqual(statsRes.status, 401);
+
+    let hit429 = false;
+    for (let i = 0; i < 25; i++) {
+      const r = await request('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({ password: 'wrong' })
+      });
+      if (r.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    assert.strictEqual(hit429, true, 'Express POST /api/admin/login must rate limit after 20 requests');
   });
 });
