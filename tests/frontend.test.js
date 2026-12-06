@@ -346,6 +346,189 @@ describe('Frontend Delivery and Static Assets', () => {
     assert.ok(html.includes('মহিলা'));
     assert.ok(html.includes('href="https://fonts.gstatic.com" crossorigin'));
     assert.ok(html.includes('Admin.loadStats()'));
+    assert.ok(html.includes('id="prodImageFile"'));
+    assert.ok(html.includes('type="file"'));
+    assert.ok(html.includes('id="prodImageDropzone"'));
+    assert.ok(html.includes('type="hidden" id="prodImage"'));
+    assert.ok(!html.includes('type="text" id="prodImage"'), 'Admin modal must not have a text URL input for product image');
+  });
+
+  test('Admin direct image upload validates, rejects empty/unsafe images, and submits uploaded data URL', async () => {
+    const apiRes = await fetch(`${baseUrl}/js/api.js`);
+    const apiCode = await apiRes.text();
+    const adminRes = await fetch(`${baseUrl}/js/admin.js`);
+    const adminCode = await adminRes.text();
+
+    const elements = {
+      prodName: { value: 'Winter Cap' },
+      prodNameEn: { value: 'Winter Cap' },
+      prodCategory: { value: 'thermal' },
+      prodPrice: { value: '450' },
+      prodSalePrice: { value: '' },
+      prodStock: { value: '10' },
+      prodSizes: { value: 'Free Size' },
+      prodColors: { value: 'Black' },
+      prodImage: { value: '' },
+      prodImageFile: { value: '' },
+      prodBadge: { value: '' },
+      prodDesc: { value: 'Warm wool cap' },
+      prodImageDropzone: { classList: { add: () => {}, remove: () => {} }, focus: () => {} },
+      prodImagePlaceholder: { style: {} },
+      prodImagePreviewWrap: { style: {} },
+      prodImagePreview: { src: '' },
+      prodImageFileInfo: { textContent: '' }
+    };
+
+    const toasts = [];
+    let createdPayload = null;
+    const sampleDataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/';
+
+    class MockFileReader {
+      readAsDataURL() {
+        setTimeout(() => {
+          if (this.onload) this.onload({ target: { result: sampleDataUrl } });
+        }, 0);
+      }
+    }
+
+    const sandbox = {
+      window: {
+        addEventListener: () => {},
+        showToast: (msg, type) => toasts.push({ msg, type })
+      },
+      document: {
+        readyState: 'loading',
+        addEventListener: () => {},
+        getElementById: (id) => elements[id] || null,
+        querySelectorAll: () => [],
+        body: { style: {} }
+      },
+      FileReader: MockFileReader,
+      setTimeout,
+      Api: {
+        getOrders: async () => ({ data: [] }),
+        getProducts: async () => ({ data: [] }),
+        getStats: async () => ({ data: {} }),
+        createProduct: async (payload) => { createdPayload = payload; return { success: true, data: payload }; }
+      }
+    };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    sandbox.window.window = sandbox.window;
+    vm.runInContext(apiCode, sandbox);
+    sandbox.window.showToast = (msg, type) => toasts.push({ msg, type });
+    sandbox.window.Api.getOrders = async () => ({ data: [] });
+    sandbox.window.Api.getProducts = async () => ({ data: [] });
+    sandbox.window.Api.getStats = async () => ({ data: {} });
+    sandbox.window.Api.createProduct = async (payload) => { createdPayload = payload; return { success: true, data: payload }; };
+    vm.runInContext(adminCode, sandbox);
+
+    // 1. Submitting without an uploaded image must fail and NOT submit
+    await sandbox.window.Admin.handleProductFormSubmit({ preventDefault: () => {} });
+    assert.strictEqual(createdPayload, null);
+    assert.ok(toasts.some(t => t.type === 'error' && t.msg.includes('ছবি')));
+
+    // 2. Non-image file must be rejected
+    await sandbox.window.Admin.handleImageFileSelect({ name: 'doc.pdf', type: 'application/pdf', size: 1000 });
+    assert.strictEqual(elements.prodImage.value, '');
+
+    // 3. Disallowed female/face filename must be rejected
+    await sandbox.window.Admin.handleImageFileSelect({ name: 'woman-jacket.jpg', type: 'image/jpeg', size: 1000 });
+    assert.strictEqual(elements.prodImage.value, '');
+
+    // 4. Valid image file sets #prodImage to data URL and updates preview
+    await sandbox.window.Admin.handleImageFileSelect({ name: 'winter-cap.svg', type: 'image/svg+xml', size: 2048 });
+    assert.strictEqual(elements.prodImage.value, sampleDataUrl);
+    assert.strictEqual(elements.prodImagePreview.src, sampleDataUrl);
+    assert.strictEqual(elements.prodImagePreviewWrap.style.display, 'flex');
+
+    // 5. Submitting now sends the exact uploaded data URL to Api.createProduct
+    await sandbox.window.Admin.handleProductFormSubmit({ preventDefault: () => {} });
+    assert.ok(createdPayload !== null);
+    assert.strictEqual(createdPayload.image, sampleDataUrl);
+
+    // 6. Empty file.type with valid .webp extension + canvas downscaling path
+    let canvasWidths = [];
+    sandbox.Image = class MockImage {
+      set src(val) {
+        this.naturalWidth = 1600;
+        this.naturalHeight = 1200;
+        setTimeout(() => { if (this.onload) this.onload(); }, 0);
+      }
+    };
+    sandbox.document.createElement = (tag) => {
+      if (tag === 'canvas') {
+        return {
+          width: 0,
+          height: 0,
+          getContext: () => ({ fillStyle: '', fillRect: () => {}, drawImage: () => {} }),
+          toDataURL: () => {
+            canvasWidths.push(this.width || 800);
+            return sampleDataUrl;
+          }
+        };
+      }
+      return {};
+    };
+    await sandbox.window.Admin.handleImageFileSelect({ name: 'winter-cap.webp', type: '', size: 4096 });
+    assert.strictEqual(elements.prodImage.value, sampleDataUrl);
+    assert.ok(canvasWidths.length >= 1, 'Canvas compression path should run for raster images');
+  });
+
+  test('Cart.saveState handles localStorage QuotaExceededError gracefully for data URL images', async () => {
+    const cartRes = await fetch(`${baseUrl}/js/cart.js`);
+    const cartCode = await cartRes.text();
+
+    const stored = {};
+    let throwFirst = true;
+    const sandbox = {
+      CustomEvent: function(name, opts) { this.name = name; this.detail = opts?.detail; },
+      window: {
+        dispatchEvent: () => {},
+        CustomEvent: function(name, opts) { this.name = name; this.detail = opts?.detail; }
+      },
+      document: {
+        readyState: 'loading',
+        addEventListener: () => {},
+        getElementById: () => null,
+        querySelectorAll: () => []
+      },
+      localStorage: {
+        getItem: (k) => stored[k] || null,
+        setItem: (k, v) => {
+          if (k === 'himel_winter_cart_items' && throwFirst) {
+            throwFirst = false;
+            const err = new Error('QuotaExceededError');
+            err.name = 'QuotaExceededError';
+            throw err;
+          }
+          stored[k] = v;
+        }
+      }
+    };
+    const vm = require('vm');
+    vm.createContext(sandbox);
+    sandbox.window.window = sandbox.window;
+    vm.runInContext(cartCode, sandbox);
+    const CartObj = vm.runInContext('Cart', sandbox);
+
+    CartObj.items = [{
+      key: 'prod-1__M__Black',
+      productId: 'prod-1',
+      name: 'Cap',
+      price: 500,
+      image: 'data:image/jpeg;base64,/9j/4AAQ',
+      size: 'M',
+      color: 'Black',
+      quantity: 1,
+      stock: 5
+    }];
+    CartObj.saveState();
+
+    const saved = JSON.parse(stored['himel_winter_cart_items']);
+    assert.strictEqual(saved.length, 1);
+    assert.strictEqual(saved[0].image, '', 'Data URL should be stripped in fallback storage when quota exceeded');
+    assert.strictEqual(CartObj.items[0].image, 'data:image/jpeg;base64,/9j/4AAQ', 'In-memory image must remain intact');
   });
 
   test('Toast notifications: showToast adds .show class and cart.css defines @keyframes slideInUp', async () => {

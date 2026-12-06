@@ -419,6 +419,148 @@
   color: var(--secondary);
 }
 
+/* Direct Product Image Upload */
+.image-upload-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.image-upload-dropzone {
+  border: 2px dashed #cbd5e1;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  padding: 18px;
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.image-upload-dropzone:hover,
+.image-upload-dropzone:focus-visible,
+.image-upload-dropzone.drag-over {
+  border-color: var(--secondary);
+  background: #f0f9ff;
+}
+
+.image-upload-dropzone.has-error {
+  border-color: #ef4444;
+  background: #fef2f2;
+}
+
+.image-upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 10px 8px;
+}
+
+.image-upload-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e0f2fe;
+  color: var(--secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.image-upload-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.image-upload-text strong {
+  font-size: 0.9rem;
+  color: var(--primary);
+}
+
+.image-upload-text span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.image-upload-preview-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.image-upload-preview {
+  width: 88px;
+  height: 88px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.image-upload-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.image-upload-info {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-upload-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-upload-change,
+.btn-upload-remove {
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-upload-change {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.btn-upload-change:hover {
+  background: #bae6fd;
+}
+
+.btn-upload-remove {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.btn-upload-remove:hover {
+  background: #fecaca;
+}
+
 /* Responsive */
 @media (max-width: 992px) {
   .stats-grid {

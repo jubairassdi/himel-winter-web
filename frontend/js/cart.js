@@ -33,9 +33,24 @@ const Cart = {
   },
 
   saveState() {
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.items));
-    localStorage.setItem(this.COUPON_KEY, this.coupon);
-    localStorage.setItem(this.DELIVERY_KEY, this.deliveryArea);
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.items));
+    } catch (_) {
+      try {
+        const compactItems = this.items.map(item => (
+          item && typeof item.image === 'string' && item.image.startsWith('data:')
+            ? { ...item, image: '' }
+            : item
+        ));
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(compactItems));
+      } catch (_2) {
+        // Ignore storage quota errors; in-memory cart remains intact
+      }
+    }
+    try {
+      localStorage.setItem(this.COUPON_KEY, this.coupon);
+      localStorage.setItem(this.DELIVERY_KEY, this.deliveryArea);
+    } catch (_) {}
     this.notifyChange();
   },
 

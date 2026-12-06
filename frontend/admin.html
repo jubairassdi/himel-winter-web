@@ -238,8 +238,30 @@
         </div>
 
         <div class="form-group form-group-full">
-          <label class="form-label" for="prodImage">ছবির ওয়েব লিংক বা লোকাল পাথ (Image URL / Path)</label>
-          <input type="text" id="prodImage" class="form-input" placeholder="assets/images/products/prod-1.jpg বা URL">
+          <label class="form-label" for="prodImageFile">পোশাকের ছবি যোগ করুন (সরাসরি আপলোড) <span class="required">*</span></label>
+          <input type="hidden" id="prodImage" value="">
+          <input type="file" id="prodImageFile" class="image-upload-input" accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
+          <div id="prodImageDropzone" class="image-upload-dropzone" tabindex="0" role="button" aria-label="পোশাকের ছবি আপলোড করুন">
+            <div id="prodImagePlaceholder" class="image-upload-placeholder">
+              <div class="image-upload-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              </div>
+              <div class="image-upload-text">
+                <strong>ছবি নির্বাচন করতে ক্লিক করুন বা এখানে ড্র্যাগ করে ছেড়ে দিন</strong>
+                <span>JPG, PNG, WEBP ফরম্যাট (সরাসরি ওয়েবসাইটে প্রদর্শিত হবে)</span>
+              </div>
+            </div>
+            <div id="prodImagePreviewWrap" class="image-upload-preview-wrap" style="display:none;">
+              <img id="prodImagePreview" src="" alt="নির্বাচিত পোশাকের ছবি" class="image-upload-preview">
+              <div class="image-upload-actions">
+                <span id="prodImageFileInfo" class="image-upload-info">ছবি সংযুক্ত হয়েছে</span>
+                <div class="image-upload-btns">
+                  <button type="button" id="btnChangeProdImage" class="btn-upload-change">পরিবর্তন করুন</button>
+                  <button type="button" id="btnRemoveProdImage" class="btn-upload-remove">মুছুন</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <small class="form-hint" style="color: #64748b; font-size: 0.8rem; display: block; margin-top: 5px;">ছবির নীতিমালা: কোনো মহিলা বা মানুষের মুখের ছবি গ্রহণযোগ্য নয়। শুধুমাত্র ফ্ল্যাট-লে, হ্যাঙ্গার বা হেডলেস প্রডাক্ট ইমেজ ব্যবহার করুন।</small>
         </div>
 

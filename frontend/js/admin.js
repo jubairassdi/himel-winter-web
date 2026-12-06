@@ -8,6 +8,7 @@ const Admin = {
   orders: [],
   products: [],
   editingProductId: null,
+  isProcessingImage: false,
 
   async init() {
     this.bindEvents();
@@ -398,11 +399,18 @@ const Admin = {
 
   openAddProductModal() {
     this.editingProductId = null;
+    this.isProcessingImage = false;
     const title = document.getElementById('productModalTitle');
     if (title) title.textContent = 'নতুন শীতকালীন পোশাক যোগ করুন';
 
     const form = document.getElementById('productForm');
     if (form) form.reset();
+
+    const imgHidden = document.getElementById('prodImage');
+    if (imgHidden) imgHidden.value = '';
+    const imgFile = document.getElementById('prodImageFile');
+    if (imgFile) imgFile.value = '';
+    this.resetImagePreview();
 
     const modal = document.getElementById('productModal');
     const backdrop = document.getElementById('adminModalBackdrop');
@@ -415,6 +423,7 @@ const Admin = {
     if (!product) return;
 
     this.editingProductId = productId;
+    this.isProcessingImage = false;
     const title = document.getElementById('productModalTitle');
     if (title) title.textContent = 'পোশাকের বিবরণ সম্পাদনা করুন';
 
@@ -431,10 +440,151 @@ const Admin = {
     document.getElementById('prodBadge').value = product.badge || '';
     document.getElementById('prodDesc').value = product.description || '';
 
+    const imgFile = document.getElementById('prodImageFile');
+    if (imgFile) imgFile.value = '';
+    if (product.image) {
+      this.setImagePreview(product.image, 'বর্তমান ছবি (পরিবর্তন করতে ক্লিক করুন)');
+    } else {
+      this.resetImagePreview();
+    }
+
     const modal = document.getElementById('productModal');
     const backdrop = document.getElementById('adminModalBackdrop');
     if (modal) modal.classList.add('active');
     if (backdrop) backdrop.classList.add('active');
+  },
+
+  resetImagePreview() {
+    const placeholder = document.getElementById('prodImagePlaceholder');
+    const previewWrap = document.getElementById('prodImagePreviewWrap');
+    const previewImg = document.getElementById('prodImagePreview');
+    const dropzone = document.getElementById('prodImageDropzone');
+    if (placeholder) placeholder.style.display = '';
+    if (previewWrap) previewWrap.style.display = 'none';
+    if (previewImg) previewImg.src = '';
+    if (dropzone) dropzone.classList.remove('has-error', 'drag-over');
+  },
+
+  setImagePreview(imageSrc, infoText = 'ছবি সংযুক্ত হয়েছে') {
+    const placeholder = document.getElementById('prodImagePlaceholder');
+    const previewWrap = document.getElementById('prodImagePreviewWrap');
+    const previewImg = document.getElementById('prodImagePreview');
+    const fileInfo = document.getElementById('prodImageFileInfo');
+    const dropzone = document.getElementById('prodImageDropzone');
+
+    const resolvedSrc = window.resolveImagePath ? window.resolveImagePath(imageSrc) : imageSrc;
+    if (previewImg) previewImg.src = resolvedSrc;
+    if (fileInfo) fileInfo.textContent = infoText;
+    if (placeholder) placeholder.style.display = 'none';
+    if (previewWrap) previewWrap.style.display = 'flex';
+    if (dropzone) dropzone.classList.remove('has-error', 'drag-over');
+  },
+
+  compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('ছবি ফাইলটি পড়া যায়নি।'));
+      reader.onload = (ev) => {
+        const rawDataUrl = ev.target && ev.target.result;
+        if (!rawDataUrl || typeof rawDataUrl !== 'string') {
+          reject(new Error('ছবির ডেটা পাওয়া যায়নি।'));
+          return;
+        }
+
+        // If SVG or canvas is unavailable, use raw data URL directly if within size limit
+        if (file.type === 'image/svg+xml' || typeof document === 'undefined' || !document.createElement) {
+          resolve(rawDataUrl);
+          return;
+        }
+
+        const img = new Image();
+        img.onerror = () => reject(new Error('সঠিক ইমেজ ফাইল নয়। অনুগ্রহ করে JPG, PNG বা WEBP ছবি দিন।'));
+        img.onload = () => {
+          try {
+            const encodeAt = (maxDim, quality) => {
+              let width = img.naturalWidth || img.width || maxDim;
+              let height = img.naturalHeight || img.height || maxDim;
+              if (width > maxDim || height > maxDim) {
+                if (width >= height) {
+                  height = Math.round((height * maxDim) / width);
+                  width = maxDim;
+                } else {
+                  width = Math.round((width * maxDim) / height);
+                  height = maxDim;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.max(1, width);
+              canvas.height = Math.max(1, height);
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return rawDataUrl;
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              return canvas.toDataURL('image/jpeg', quality);
+            };
+
+            let result = encodeAt(800, 0.78);
+            if (result.length > 450 * 1024) {
+              result = encodeAt(640, 0.68);
+            }
+            if (result.length > 650 * 1024) {
+              result = encodeAt(480, 0.58);
+            }
+            resolve(result);
+          } catch (canvasErr) {
+            resolve(rawDataUrl);
+          }
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  async handleImageFileSelect(file) {
+    if (!file) return;
+
+    const hasImageType = file.type && file.type.startsWith('image/');
+    const hasImageExt = !file.type && /\.(jpe?g|png|webp|gif|avif|bmp|svg)$/i.test(file.name || '');
+    if (!hasImageType && !hasImageExt) {
+      if (window.showToast) window.showToast('অনুগ্রহ করে শুধুমাত্র ছবির ফাইল (JPG, PNG, WEBP) নির্বাচন করুন।', 'error');
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      if (window.showToast) window.showToast('ছবির আকার ১৫ মেগাবাইটের বেশি হতে পারবে না।', 'error');
+      return;
+    }
+
+    if (window.validateImageSafety) {
+      const nameCheck = window.validateImageSafety('', { name: file.name || '' });
+      if (!nameCheck.valid) {
+        if (window.showToast) window.showToast(nameCheck.error, 'error');
+        return;
+      }
+    }
+
+    this.isProcessingImage = true;
+    try {
+      const dataUrl = await this.compressImageFile(file);
+      if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+        throw new Error('ছবি প্রসেস করা যায়নি।');
+      }
+      if (dataUrl.length > 750 * 1024) {
+        throw new Error('ছবিটি অনেক বড়। অনুগ্রহ করে ছোট আকারের ছবি দিন।');
+      }
+
+      const hiddenInput = document.getElementById('prodImage');
+      if (hiddenInput) hiddenInput.value = dataUrl;
+
+      const approxKb = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
+      this.setImagePreview(dataUrl, `${file.name} (${approxKb} KB)`);
+    } catch (err) {
+      if (window.showToast) window.showToast(err.message || 'ছবি আপলোড করতে সমস্যা হয়েছে।', 'error');
+    } finally {
+      this.isProcessingImage = false;
+    }
   },
 
   closeModal() {
@@ -474,6 +624,21 @@ const Admin = {
       return;
     }
 
+    if (this.isProcessingImage) {
+      if (window.showToast) window.showToast('ছবি প্রসেস হচ্ছে, অনুগ্রহ করে একটু অপেক্ষা করুন।', 'info');
+      return;
+    }
+
+    if (!image) {
+      if (window.showToast) window.showToast('দয়া করে প্রোডাক্টের একটি ছবি আপলোড করুন।', 'error');
+      const dropzone = document.getElementById('prodImageDropzone');
+      if (dropzone) {
+        dropzone.classList.add('has-error');
+        dropzone.focus();
+      }
+      return;
+    }
+
     // Strict image & model safety validation (NO female models, NO human heads/faces)
     if (window.validateImageSafety) {
       const safety = window.validateImageSafety(image, { name, nameEn, description, category, badge });
@@ -483,8 +648,8 @@ const Admin = {
         } else {
           alert(safety.error);
         }
-        const imgInput = document.getElementById('prodImage');
-        if (imgInput) imgInput.focus();
+        const dropzone = document.getElementById('prodImageDropzone');
+        if (dropzone) dropzone.focus();
         return;
       }
     }
@@ -577,6 +742,71 @@ const Admin = {
     const productForm = document.getElementById('productForm');
     if (productForm) {
       productForm.addEventListener('submit', (e) => this.handleProductFormSubmit(e));
+    }
+
+    // Direct image file upload & drag-drop
+    const prodImageFile = document.getElementById('prodImageFile');
+    const prodImageDropzone = document.getElementById('prodImageDropzone');
+    const btnChangeProdImage = document.getElementById('btnChangeProdImage');
+    const btnRemoveProdImage = document.getElementById('btnRemoveProdImage');
+
+    if (prodImageFile) {
+      prodImageFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (file) this.handleImageFileSelect(file);
+      });
+    }
+
+    if (prodImageDropzone && prodImageFile) {
+      prodImageDropzone.addEventListener('click', (e) => {
+        if (e.target && (e.target.id === 'btnRemoveProdImage' || e.target.closest('#btnRemoveProdImage'))) {
+          return;
+        }
+        prodImageFile.click();
+      });
+
+      prodImageDropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          prodImageFile.click();
+        }
+      });
+
+      prodImageDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        prodImageDropzone.classList.add('drag-over');
+      });
+
+      prodImageDropzone.addEventListener('dragleave', (e) => {
+        if (!e.relatedTarget || !prodImageDropzone.contains(e.relatedTarget)) {
+          prodImageDropzone.classList.remove('drag-over');
+        }
+      });
+
+      prodImageDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        prodImageDropzone.classList.remove('drag-over');
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) this.handleImageFileSelect(file);
+      });
+    }
+
+    if (btnChangeProdImage && prodImageFile) {
+      btnChangeProdImage.addEventListener('click', (e) => {
+        e.stopPropagation();
+        prodImageFile.click();
+      });
+    }
+
+    if (btnRemoveProdImage) {
+      btnRemoveProdImage.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const hiddenInput = document.getElementById('prodImage');
+        if (hiddenInput) hiddenInput.value = '';
+        if (prodImageFile) prodImageFile.value = '';
+        this.resetImagePreview();
+      });
     }
 
     // Search inside orders
