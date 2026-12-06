@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS products (
   price REAL NOT NULL DEFAULT 0,
   salePrice REAL NOT NULL DEFAULT 0,
   description TEXT NOT NULL DEFAULT '',
-  image TEXT NOT NULL DEFAULT 'assets/images/himalayan-jacket.jpg',
+  image TEXT NOT NULL DEFAULT 'assets/images/placeholder.svg',
   sizes TEXT NOT NULL DEFAULT '["M","L","XL"]',
   colors TEXT NOT NULL DEFAULT '["Standard"]',
   stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),

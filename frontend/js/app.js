@@ -216,7 +216,7 @@ const App = {
           <div class="card-image-box" onclick="App.openQuickView(this.closest('.product-card').dataset.id)" style="cursor: pointer;" title="বিস্তারিত দেখতে ক্লিক করুন">
             ${cleanBadge ? `<span class="badge-tag ${badgeClass}">${cleanBadge}</span>` : ''}
             ${hasDiscount ? `<span class="discount-tag">-${discountPercent}%</span>` : ''}
-            <img src="${window.escapeHtml(resolvedImg)}" alt="${cleanName}" loading="lazy" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';if(this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1'){this.src='assets/images/himalayan-jacket.jpg';}else{this.src='assets/images/products/${cleanId}.jpg';}}else if(this.dataset.fallback==='1'){this.dataset.fallback='2';if(window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
+            <img src="${window.escapeHtml(resolvedImg)}" alt="${cleanName}" loading="lazy" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';if(this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1'){this.src='assets/images/himalayan-jacket.jpg';}else if(/^prod-\d+$/.test('${cleanId}')){this.src='assets/images/products/${cleanId}.jpg';}else{this.src='assets/images/placeholder.svg';}}else if(this.dataset.fallback==='1'){this.dataset.fallback='2';if((this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1')&&window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
             <div class="quick-view-overlay">
               <button type="button" class="btn-quick-view" onclick="event.stopPropagation(); App.openQuickView(this.closest('.product-card').dataset.id)">দ্রুত দেখুন (Quick View)</button>
             </div>
@@ -308,12 +308,16 @@ const App = {
       imgEl.onerror = function() {
         if (!this.dataset.fallback) {
           this.dataset.fallback = '1';
-          if (product.id && product.id !== 'prod-1') {
+          if (product.id === 'prod-1' || this.src.indexOf('himalayan-jacket') !== -1) {
+            if (window.HIMALAYAN_JACKET_DATA_URL) {
+              this.src = window.HIMALAYAN_JACKET_DATA_URL;
+            } else {
+              this.src = 'assets/images/himalayan-jacket.jpg';
+            }
+          } else if (product.id && /^prod-\d+$/.test(product.id)) {
             this.src = `assets/images/products/${product.id}.jpg`;
-          } else if (window.HIMALAYAN_JACKET_DATA_URL) {
-            this.src = window.HIMALAYAN_JACKET_DATA_URL;
           } else {
-            this.src = 'assets/images/himalayan-jacket.jpg';
+            this.src = 'assets/images/placeholder.svg';
           }
         } else if (this.dataset.fallback === '1') {
           this.dataset.fallback = '2';

@@ -527,7 +527,7 @@ function insertProductRecord(p) {
     Number(p.price) || 0,
     p.salePrice !== undefined && p.salePrice !== null ? Number(p.salePrice) : (Number(p.price) || 0),
     p.description || '',
-    p.image || 'assets/images/himalayan-jacket.jpg',
+    p.image || 'assets/images/placeholder.svg',
     JSON.stringify(Array.isArray(p.sizes) && p.sizes.length > 0 ? p.sizes : ['M', 'L', 'XL']),
     JSON.stringify(Array.isArray(p.colors) && p.colors.length > 0 ? p.colors : ['Standard']),
     Number.isInteger(p.stock) ? p.stock : (parseInt(p.stock, 10) || 0),
@@ -704,12 +704,12 @@ function validateProductImageSafety(imageStr, context = {}) {
 
 function normalizeProductImage(img) {
   if (!img || !String(img).trim()) {
-    return 'assets/images/himalayan-jacket.jpg';
+    return 'assets/images/placeholder.svg';
   }
   let str = String(img).trim();
   const safety = validateProductImageSafety(str);
   if (!safety.valid) {
-    return 'assets/images/himalayan-jacket.jpg';
+    return 'assets/images/placeholder.svg';
   }
   if (/^(https?:|\/\/|data:)/i.test(str)) {
     return str;

@@ -245,6 +245,31 @@ describe('Cloudflare Worker D1 (SQLite) Handler', () => {
       method: 'DELETE'
     }), env);
     assert.strictEqual(delRes.status, 200);
+
+    // Empty image must fall back to placeholder.svg, NOT himalayan-jacket.jpg
+    const emptyImgRes = await worker.fetch(new Request('https://example.workers.dev/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'CAP No Image', category: 'thermal', price: 800, stock: 5, image: '' })
+    }), env);
+    assert.strictEqual(emptyImgRes.status, 201);
+    const emptyImgProd = await emptyImgRes.json();
+    assert.strictEqual(emptyImgProd.data.image, 'assets/images/placeholder.svg');
+    await worker.fetch(new Request(`https://example.workers.dev/api/products/${emptyImgProd.data.id}`, { method: 'DELETE' }), env);
+
+    // Uploaded data:image/jpeg;base64,... must be preserved verbatim
+    const dataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/';
+    const dataImgRes = await worker.fetch(new Request('https://example.workers.dev/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'CAP Uploaded', category: 'thermal', price: 800, stock: 5, image: dataUrl })
+    }), env);
+    assert.strictEqual(dataImgRes.status, 201);
+    const dataImgProd = await dataImgRes.json();
+    assert.strictEqual(dataImgProd.data.image, dataUrl);
+    const fetchedDataImg = await (await worker.fetch(new Request(`https://example.workers.dev/api/products/${dataImgProd.data.id}`), env)).json();
+    assert.strictEqual(fetchedDataImg.data.image, dataUrl);
+    await worker.fetch(new Request(`https://example.workers.dev/api/products/${dataImgProd.data.id}`, { method: 'DELETE' }), env);
   });
 
   test('Worker POST /api/orders, PUT /api/orders/:id/status, and GET /api/stats work atomically', async () => {

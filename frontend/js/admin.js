@@ -358,7 +358,7 @@ const Admin = {
         <tr data-product-id="${cleanId}">
           <td>
             <div class="table-product-cell">
-              <img src="${cleanImage}" alt="${cleanName}" class="table-thumb" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';if(this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1'){this.src='assets/images/himalayan-jacket.jpg';}else{this.src='assets/images/products/${cleanId}.jpg';}}else if(this.dataset.fallback==='1'){this.dataset.fallback='2';if(window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
+              <img src="${cleanImage}" alt="${cleanName}" class="table-thumb" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';if(this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1'){this.src='assets/images/himalayan-jacket.jpg';}else if(/^prod-\d+$/.test('${cleanId}')){this.src='assets/images/products/${cleanId}.jpg';}else{this.src='assets/images/placeholder.svg';}}else if(this.dataset.fallback==='1'){this.dataset.fallback='2';if((this.src.indexOf('himalayan-jacket')!==-1||'${cleanId}'==='prod-1')&&window.HIMALAYAN_JACKET_DATA_URL){this.src=window.HIMALAYAN_JACKET_DATA_URL;}else{this.src='assets/images/placeholder.svg';}}else{this.onerror=null;this.src='assets/images/placeholder.svg';}">
               <div>
                 <div class="table-product-title">${cleanName}</div>
                 <div class="table-product-sub">${cleanNameEn}</div>

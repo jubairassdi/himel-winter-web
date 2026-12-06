@@ -667,4 +667,16 @@ describe('Frontend Delivery and Static Assets', () => {
     const htmlText = await htmlRes.text();
     assert.ok(!htmlText.includes("this.dataset.fb='1'"), 'Hero image must not have duplicate inline onerror');
   });
+
+  test('Storefront and Admin image onerror fallbacks do not show himalayan-jacket for non-prod-1 products and _headers revalidates JS/CSS', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const appJs = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'app.js'), 'utf8');
+    const adminJs = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'admin.js'), 'utf8');
+    const headersFile = fs.readFileSync(path.join(__dirname, '..', 'frontend', '_headers'), 'utf8');
+
+    assert.ok(!appJs.includes("this.dataset.fallback='2';if(window.HIMALAYAN_JACKET_DATA_URL)"), 'app.js must guard HIMALAYAN_JACKET_DATA_URL fallback to prod-1/himalayan-jacket only');
+    assert.ok(!adminJs.includes("this.dataset.fallback='2';if(window.HIMALAYAN_JACKET_DATA_URL)"), 'admin.js must guard HIMALAYAN_JACKET_DATA_URL fallback to prod-1/himalayan-jacket only');
+    assert.ok(headersFile.includes('must-revalidate'), '_headers must revalidate /js/* and /css/* so stale JS is not served');
+  });
 });
