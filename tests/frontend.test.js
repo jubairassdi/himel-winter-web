@@ -865,4 +865,69 @@ describe('Frontend Delivery and Static Assets', () => {
     assert.strictEqual(storageMap.has('himel_admin_token'), false);
     assert.strictEqual(elements.adminLoginScreen.style.display, 'flex');
   });
+
+  test('Admin login UI has styled card classes, cache-busted relative assets, no emojis, and /admin/ redirects to /admin', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const adminHtml = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'admin.html'), 'utf8');
+    const adminCss = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'css', 'admin.css'), 'utf8');
+
+    assert.ok(adminHtml.includes('href="css/style.css?v=2"'));
+    assert.ok(adminHtml.includes('href="css/cart.css?v=2"'));
+    assert.ok(adminHtml.includes('href="css/admin.css?v=2"'));
+    assert.ok(adminHtml.includes('src="js/api.js?v=2"'));
+    assert.ok(adminHtml.includes('src="js/admin.js?v=2"'));
+
+    assert.ok(adminCss.includes('.admin-login-screen'));
+    assert.ok(adminCss.includes('.admin-login-card'));
+    assert.ok(adminCss.includes('.admin-login-accent'));
+    assert.ok(adminCss.includes('.admin-password-input'));
+    assert.ok(adminCss.includes('.btn-admin-login'));
+    assert.ok(adminCss.includes('.admin-login-back-link'));
+
+    const loginSection = adminHtml.slice(
+      adminHtml.indexOf('id="adminLoginScreen"'),
+      adminHtml.indexOf('</section>')
+    );
+    assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(loginSection), 'Admin login screen must not contain decorative emojis');
+
+    const slashRes = await fetch(`${baseUrl}/admin/?tab=orders`, { redirect: 'manual' });
+    assert.strictEqual(slashRes.status, 302);
+    assert.strictEqual(slashRes.headers.get('location'), '/admin?tab=orders');
+
+    const adminRes = await fetch(`${baseUrl}/admin`);
+    assert.strictEqual(adminRes.status, 200);
+  });
+
+  test('Admin.showLoginScreen resets password input type to password after visibility toggle', async () => {
+    const adminRes = await fetch(`${baseUrl}/js/admin.js`);
+    const adminCode = await adminRes.text();
+    const vm = require('vm');
+    const attrs = {};
+    const passwordInput = { type: 'text', value: 'secret', focus: () => {}, addEventListener: () => {} };
+    const toggleBtn = { setAttribute: (k, v) => { attrs[k] = v; }, addEventListener: () => {} };
+    const toggleIcon = { innerHTML: 'eye-off' };
+    const sandbox = {
+      window: {},
+      document: {
+        addEventListener: () => {},
+        getElementById: (id) => {
+          if (id === 'adminPasswordInput') return passwordInput;
+          if (id === 'btnTogglePassword') return toggleBtn;
+          if (id === 'togglePasswordIcon') return toggleIcon;
+          return null;
+        }
+      },
+      Api: {}
+    };
+    vm.createContext(sandbox);
+    sandbox.window.window = sandbox.window;
+    vm.runInContext(adminCode, sandbox);
+    sandbox.window.Admin.showLoginScreen();
+
+    assert.strictEqual(passwordInput.type, 'password');
+    assert.strictEqual(passwordInput.value, '');
+    assert.strictEqual(attrs['aria-pressed'], 'false');
+    assert.ok(toggleIcon.innerHTML.includes('circle cx="12" cy="12" r="3"'));
+  });
 });

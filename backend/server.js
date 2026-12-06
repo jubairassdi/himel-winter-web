@@ -70,6 +70,11 @@ app.get('/api/health', (req, res) => {
 
 // Admin redirect helper
 app.get('/admin', (req, res) => {
+  if (req.path === '/admin/') {
+    const qIndex = req.originalUrl.indexOf('?');
+    const qs = qIndex >= 0 ? req.originalUrl.slice(qIndex) : '';
+    return res.redirect(302, `/admin${qs}`);
+  }
   res.sendFile(path.join(frontendPath, 'admin.html'));
 });
 

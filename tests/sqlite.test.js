@@ -347,6 +347,10 @@ describe('Cloudflare Worker D1 (SQLite) Handler', () => {
     assert.strictEqual(adminRes.status, 200);
     assert.strictEqual(await adminRes.text(), '<html>ADMIN</html>');
 
+    const adminSlashRes = await worker.fetch(new Request('https://example.workers.dev/admin/?tab=orders'), env);
+    assert.strictEqual(adminSlashRes.status, 307);
+    assert.strictEqual(adminSlashRes.headers.get('location'), 'https://example.workers.dev/admin?tab=orders');
+
     const api404 = await worker.fetch(new Request('https://example.workers.dev/api/does-not-exist'), env);
     assert.strictEqual(api404.status, 404);
   });

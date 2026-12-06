@@ -1136,9 +1136,14 @@ export default {
 
     // Serve static frontend assets
     if (env.ASSETS) {
+      if (path === '/admin/' && (request.method === 'GET' || request.method === 'HEAD')) {
+        const redirectUrl = new URL(request.url);
+        redirectUrl.pathname = '/admin';
+        return Response.redirect(redirectUrl.toString(), 307);
+      }
       const assetRes = await env.ASSETS.fetch(request);
       if (assetRes.status === 404 && request.method === 'GET') {
-        if (path === '/admin' || path === '/admin/') {
+        if (path === '/admin') {
           return env.ASSETS.fetch(new Request(new URL('/admin.html', request.url), request));
         }
         if (!path.includes('.')) {
