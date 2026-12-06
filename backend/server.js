@@ -10,8 +10,33 @@ const statsRouter = require('./routes/stats');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+function isAllowedOrigin(origin, reqOrigin) {
+  if (!origin) return true;
+  if (reqOrigin && origin === reqOrigin) return true;
+  if (origin === 'https://winter-collection.jubair-assdi.workers.dev') return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  return false;
+}
+
 // Middleware
-app.use(cors());
+app.use(cors((req, callback) => {
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  const reqOrigin = host ? `${req.protocol}://${host}` : '';
+  if (!origin) {
+    return callback(null, { origin: false });
+  }
+  if (isAllowedOrigin(origin, reqOrigin)) {
+    return callback(null, {
+      origin: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type']
+    });
+  }
+  const err = new Error('অননুমোদিত অরিজিন (CORS origin not allowed)।');
+  err.status = 403;
+  return callback(err);
+}));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(morgan('dev'));
@@ -75,10 +100,14 @@ app.use((err, req, res, next) => {
   if (status >= 500) {
     console.error('Unhandled server error:', err);
   }
+  const message = status === 400
+    ? 'অনুরোধের ডেটা ফরম্যাট সঠিক নয় (Invalid JSON payload)।'
+    : status === 403
+      ? (err.message || 'অননুমোদিত অরিজিন (CORS origin not allowed)।')
+      : 'সার্ভারে অভ্যন্তরীণ ত্রুটি ঘটেছে।';
   res.status(status).json({
     success: false,
-    message: status === 400 ? 'অনুরোধের ডেটা ফরম্যাট সঠিক নয় (Invalid JSON payload)।' : 'সার্ভারে অভ্যন্তরীণ ত্রুটি ঘটেছে।',
-    error: process.env.NODE_ENV === 'production' ? null : err.message
+    message
   });
 });
 

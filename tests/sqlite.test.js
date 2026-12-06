@@ -366,4 +366,73 @@ describe('Cloudflare Worker D1 (SQLite) Handler', () => {
     const ordersAfter = memDb.prepare('SELECT COUNT(*) AS cnt FROM orders').get().cnt;
     assert.strictEqual(ordersAfter, ordersBefore + 1);
   });
+
+  test('Worker enforces strict image MIME/URL validation, paymentMethod whitelist, CORS, non-leaking 500s, and order rate limit', async () => {
+    // 1. Unsafe image URLs / data URIs rejected with 400
+    for (const badImg of ['data:text/html,<script>1</script>', 'data:image/svg+xml;base64,PHN2Zz4=', 'javascript:alert(1)']) {
+      const badImgRes = await worker.fetch(new Request('https://example.workers.dev/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Safe Jacket', price: 1200, image: badImg })
+      }), env);
+      assert.strictEqual(badImgRes.status, 400, `Worker must reject ${badImg}`);
+    }
+
+    // 2. Invalid paymentMethod rejected with 400
+    const badPayRes = await worker.fetch(new Request('https://example.workers.dev/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.10' },
+      body: JSON.stringify({
+        customer: { name: 'পেমেন্ট টেস্ট', phone: '01712345678', address: 'ঢাকা' },
+        items: [{ productId: 'prod-1', quantity: 1 }],
+        paymentMethod: 'FakePay'
+      })
+    }), env);
+    assert.strictEqual(badPayRes.status, 400);
+
+    // 3. CORS allows production & localhost, rejects untrusted origin with 403
+    const okCors = await worker.fetch(new Request('https://example.workers.dev/api/health', {
+      headers: { Origin: 'https://winter-collection.jubair-assdi.workers.dev' }
+    }), env);
+    assert.strictEqual(okCors.status, 200);
+    assert.strictEqual(okCors.headers.get('access-control-allow-origin'), 'https://winter-collection.jubair-assdi.workers.dev');
+
+    const badCors = await worker.fetch(new Request('https://example.workers.dev/api/health', {
+      headers: { Origin: 'https://evil.example.com' }
+    }), env);
+    assert.strictEqual(badCors.status, 403);
+    assert.strictEqual(badCors.headers.get('access-control-allow-origin'), null);
+
+    // 4. Internal 500 error does not leak internal error message
+    const brokenEnv = {
+      DB: {
+        prepare() {
+          return {
+            async all() { throw new Error('SENSITIVE_SQLITE_INTERNAL_DETAIL'); }
+          };
+        }
+      }
+    };
+    const err500Res = await worker.fetch(new Request('https://example.workers.dev/api/products'), brokenEnv);
+    assert.strictEqual(err500Res.status, 500);
+    const err500Body = await err500Res.json();
+    assert.strictEqual(err500Body.success, false);
+    assert.ok(!err500Body.message.includes('SENSITIVE_SQLITE_INTERNAL_DETAIL'));
+
+    // 5. Rate limit on POST /api/orders (429 after 30 requests)
+    let got429 = false;
+    for (let i = 0; i < 32; i++) {
+      const r = await worker.fetch(new Request('https://example.workers.dev/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.77' },
+        body: JSON.stringify({ customer: { name: 'Rate' }, items: [] })
+      }), env);
+      if (r.status === 429) {
+        got429 = true;
+        assert.ok(Number(r.headers.get('retry-after')) >= 1);
+        break;
+      }
+    }
+    assert.strictEqual(got429, true, 'Worker POST /api/orders must rate limit after 30 requests');
+  });
 });

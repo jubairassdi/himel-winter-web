@@ -20,10 +20,10 @@ router.get('/', (req, res) => {
       data: products
     });
   } catch (error) {
+    console.error('GET /api/products error:', error);
     res.status(500).json({
       success: false,
-      message: 'পণ্য লোড করতে সমস্যা হয়েছে।',
-      error: error.message
+      message: 'পণ্য লোড করতে সমস্যা হয়েছে।'
     });
   }
 });
@@ -43,10 +43,10 @@ router.get('/:id', (req, res) => {
       data: product
     });
   } catch (error) {
+    console.error('GET /api/products/:id error:', error);
     res.status(500).json({
       success: false,
-      message: 'পণ্য লোড করতে ব্যর্থ হয়েছে।',
-      error: error.message
+      message: 'পণ্য লোড করতে ব্যর্থ হয়েছে।'
     });
   }
 });
@@ -223,10 +223,10 @@ router.delete('/:id', (req, res) => {
       message: 'পণ্যটি সফলভাবে ডিলিট করা হয়েছে।'
     });
   } catch (error) {
+    console.error('DELETE /api/products/:id error:', error);
     res.status(500).json({
       success: false,
-      message: 'পণ্য মুছতে সমস্যা হয়েছে।',
-      error: error.message
+      message: 'পণ্য মুছতে সমস্যা হয়েছে।'
     });
   }
 });

@@ -63,6 +63,41 @@ window.DISALLOWED_STOCK_IDS = [
   'photo-1529946825183-536c6317f60e'
 ];
 
+window.SAFE_DATA_IMAGE_REGEX = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
+
+window.isSafeImageSource = function(rawStr) {
+  const str = String(rawStr || '').trim();
+  if (!str) return true;
+  if (/[\x00-\x1f\x7f<>"'`]/.test(str)) {
+    return false;
+  }
+  if (/^data:/i.test(str)) {
+    return window.SAFE_DATA_IMAGE_REGEX.test(str);
+  }
+  if (/^https?:\/\//i.test(str)) {
+    if (typeof URL === 'function') {
+      try {
+        const parsed = new URL(str);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch (_) {
+        return false;
+      }
+    }
+    return /^https?:\/\/[^\s]+$/i.test(str);
+  }
+  if (str.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(str)) {
+    return false;
+  }
+  if (str.includes('..') || str.includes('\\')) {
+    return false;
+  }
+  const cleanRel = str.replace(/^\/+/, '').split(/[?#]/)[0].toLowerCase();
+  if (cleanRel.endsWith('.svg') && cleanRel !== 'assets/images/placeholder.svg') {
+    return false;
+  }
+  return true;
+};
+
 window.validateImageSafety = function(imageStr, context = {}) {
   const fullContext = ((context.name || '') + ' ' + (context.nameEn || '') + ' ' + (context.description || '') + ' ' + (context.category || '') + ' ' + (context.badge || '') + ' ' + (Array.isArray(context.tags) ? context.tags.join(' ') : (context.tags || ''))).toLowerCase();
   const normalizedContext = fullContext.replace(/[_\-+%./\\?&=]/g, ' ');
@@ -86,6 +121,13 @@ window.validateImageSafety = function(imageStr, context = {}) {
   // 3. Image URL / path checks
   if (imageStr) {
     const rawStr = String(imageStr).trim();
+    if (!window.isSafeImageSource(rawStr)) {
+      return {
+        valid: false,
+        error: 'অবৈধ বা অনিরাপদ ইমেজ URL অথবা ফরম্যাট। শুধুমাত্র http(s), নিরাপদ data:image (JPG, PNG, WEBP, GIF, AVIF) অথবা লোকাল অ্যাসেট পাথ অনুমোদিত।'
+      };
+    }
+
     for (const id of window.DISALLOWED_STOCK_IDS) {
       if (rawStr.toLowerCase().includes(id.toLowerCase())) {
         return {
@@ -95,7 +137,7 @@ window.validateImageSafety = function(imageStr, context = {}) {
       }
     }
 
-    if (!rawStr.startsWith('data:image/')) {
+    if (!/^data:image\//i.test(rawStr)) {
       const normalizedStr = rawStr.toLowerCase().replace(/[_\-+%./\\?&=]/g, ' ');
       if (window.DISALLOWED_IMAGE_KEYWORDS_EN.test(normalizedStr) || window.DISALLOWED_IMAGE_KEYWORDS_BN.test(rawStr)) {
         return {
@@ -118,10 +160,10 @@ window.resolveImagePath = function(img) {
   if (window.validateImageSafety && !window.validateImageSafety(str).valid) {
     return 'assets/images/placeholder.svg';
   }
-  if (/^(https?:|\/\/|data:)/i.test(str)) {
+  if (/^(https?:\/\/|data:image\/)/i.test(str)) {
     return str;
   }
-  if (str.startsWith('/') && !str.startsWith('//')) {
+  if (str.startsWith('/')) {
     str = str.replace(/^\/+/, '');
   }
   return str;

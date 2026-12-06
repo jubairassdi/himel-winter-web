@@ -461,7 +461,10 @@ const Admin = {
     const dropzone = document.getElementById('prodImageDropzone');
     if (placeholder) placeholder.style.display = '';
     if (previewWrap) previewWrap.style.display = 'none';
-    if (previewImg) previewImg.src = '';
+    if (previewImg) {
+      previewImg.onerror = null;
+      previewImg.src = '';
+    }
     if (dropzone) dropzone.classList.remove('has-error', 'drag-over');
   },
 
@@ -473,7 +476,13 @@ const Admin = {
     const dropzone = document.getElementById('prodImageDropzone');
 
     const resolvedSrc = window.resolveImagePath ? window.resolveImagePath(imageSrc) : imageSrc;
-    if (previewImg) previewImg.src = resolvedSrc;
+    if (previewImg) {
+      previewImg.onerror = () => {
+        previewImg.onerror = null;
+        previewImg.src = 'assets/images/placeholder.svg';
+      };
+      previewImg.src = resolvedSrc;
+    }
     if (fileInfo) fileInfo.textContent = infoText;
     if (placeholder) placeholder.style.display = 'none';
     if (previewWrap) previewWrap.style.display = 'flex';
@@ -491,8 +500,8 @@ const Admin = {
           return;
         }
 
-        // If SVG or canvas is unavailable, use raw data URL directly if within size limit
-        if (file.type === 'image/svg+xml' || typeof document === 'undefined' || !document.createElement) {
+        // If canvas is unavailable, use raw data URL directly if within size limit
+        if (typeof document === 'undefined' || !document.createElement) {
           resolve(rawDataUrl);
           return;
         }
@@ -545,8 +554,14 @@ const Admin = {
   async handleImageFileSelect(file) {
     if (!file) return;
 
+    const isSvg = (file.type && file.type.toLowerCase() === 'image/svg+xml') || /\.svg$/i.test(file.name || '');
+    if (isSvg) {
+      if (window.showToast) window.showToast('SVG ফরম্যাট অনুমোদিত নয়। অনুগ্রহ করে JPG, PNG বা WEBP ছবি নির্বাচন করুন।', 'error');
+      return;
+    }
+
     const hasImageType = file.type && file.type.startsWith('image/');
-    const hasImageExt = !file.type && /\.(jpe?g|png|webp|gif|avif|bmp|svg)$/i.test(file.name || '');
+    const hasImageExt = !file.type && /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file.name || '');
     if (!hasImageType && !hasImageExt) {
       if (window.showToast) window.showToast('অনুগ্রহ করে শুধুমাত্র ছবির ফাইল (JPG, PNG, WEBP) নির্বাচন করুন।', 'error');
       return;

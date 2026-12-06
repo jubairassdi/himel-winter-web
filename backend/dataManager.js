@@ -656,6 +656,39 @@ const DISALLOWED_STOCK_IDS = [
   'photo-1529946825183-536c6317f60e'
 ];
 
+const SAFE_DATA_IMAGE_REGEX = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
+const ALLOWED_PAYMENT_METHODS = ['Cash on Delivery', 'bKash / Nagad'];
+
+function isSafeImageSource(rawStr) {
+  const str = String(rawStr || '').trim();
+  if (!str) return true;
+  if (/[\x00-\x1f\x7f<>"'`]/.test(str)) {
+    return false;
+  }
+  if (/^data:/i.test(str)) {
+    return SAFE_DATA_IMAGE_REGEX.test(str);
+  }
+  if (/^https?:\/\//i.test(str)) {
+    try {
+      const parsed = new URL(str);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch (_) {
+      return false;
+    }
+  }
+  if (str.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(str)) {
+    return false;
+  }
+  if (str.includes('..') || str.includes('\\')) {
+    return false;
+  }
+  const cleanRel = str.replace(/^\/+/, '').split(/[?#]/)[0].toLowerCase();
+  if (cleanRel.endsWith('.svg') && cleanRel !== 'assets/images/placeholder.svg') {
+    return false;
+  }
+  return true;
+}
+
 function validateProductImageSafety(imageStr, context = {}) {
   const fullContext = ((context.name || '') + ' ' + (context.nameEn || '') + ' ' + (context.description || '') + ' ' + (context.category || '') + ' ' + (context.badge || '') + ' ' + (Array.isArray(context.tags) ? context.tags.join(' ') : (context.tags || ''))).toLowerCase();
   const normalizedContext = fullContext.replace(/[_\-+%./\\?&=]/g, ' ');
@@ -679,6 +712,13 @@ function validateProductImageSafety(imageStr, context = {}) {
   // 3. Image URL / path checks
   if (imageStr) {
     const rawStr = String(imageStr).trim();
+    if (!isSafeImageSource(rawStr)) {
+      return {
+        valid: false,
+        error: 'অবৈধ বা অনিরাপদ ইমেজ URL অথবা ফরম্যাট। শুধুমাত্র http(s), নিরাপদ data:image (JPG, PNG, WEBP, GIF, AVIF) অথবা লোকাল অ্যাসেট পাথ অনুমোদিত।'
+      };
+    }
+
     for (const id of DISALLOWED_STOCK_IDS) {
       if (rawStr.toLowerCase().includes(id.toLowerCase())) {
         return {
@@ -688,7 +728,7 @@ function validateProductImageSafety(imageStr, context = {}) {
       }
     }
 
-    if (!rawStr.startsWith('data:image/')) {
+    if (!/^data:image\//i.test(rawStr)) {
       const normalizedStr = rawStr.toLowerCase().replace(/[_\-+%./\\?&=]/g, ' ');
       if (DISALLOWED_IMAGE_KEYWORDS_EN.test(normalizedStr) || DISALLOWED_IMAGE_KEYWORDS_BN.test(rawStr)) {
         return {
@@ -711,10 +751,10 @@ function normalizeProductImage(img) {
   if (!safety.valid) {
     return 'assets/images/placeholder.svg';
   }
-  if (/^(https?:|\/\/|data:)/i.test(str)) {
+  if (/^(https?:\/\/|data:image\/)/i.test(str)) {
     return str;
   }
-  if (str.startsWith('/') && !str.startsWith('//')) {
+  if (str.startsWith('/')) {
     str = str.replace(/^\/+/, '');
   }
   return str;
@@ -970,6 +1010,18 @@ function createOrder(orderPayload) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("অর্ডারে অন্তত একটি পণ্য থাকতে হবে।");
   }
+  if (items.length > 50) {
+    throw new Error("একটি অর্ডারে সর্বোচ্চ ৫০টি আইটেম যোগ করা যাবে।");
+  }
+
+  let paymentMethod = 'Cash on Delivery';
+  if (orderPayload.paymentMethod !== undefined && orderPayload.paymentMethod !== null && String(orderPayload.paymentMethod).trim() !== '') {
+    const candidateMethod = String(orderPayload.paymentMethod).trim();
+    if (!ALLOWED_PAYMENT_METHODS.includes(candidateMethod)) {
+      throw new Error(`অবৈধ পেমেন্ট মেথড। অনুমোদিত পেমেন্ট মেথড: ${ALLOWED_PAYMENT_METHODS.join(', ')}`);
+    }
+    paymentMethod = candidateMethod;
+  }
 
   return runTransaction(() => {
     const processedItems = [];
@@ -1071,7 +1123,7 @@ function createOrder(orderPayload) {
       couponCode: appliedCoupon,
       deliveryFee: fee,
       total,
-      paymentMethod: orderPayload.paymentMethod || 'Cash on Delivery',
+      paymentMethod,
       status: 'Pending',
       createdAt: new Date().toISOString()
     };

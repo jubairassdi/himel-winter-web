@@ -897,6 +897,86 @@ describe('Orders API', () => {
     assert.strictEqual(res.data.success, false);
     assert.ok(res.data.message.includes('Invalid JSON'));
   });
+
+  test('POST /api/orders whitelists paymentMethod and rejects invalid values with 400', async () => {
+    const badMethod = await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'পেমেন্ট টেস্ট', phone: '01712345678', address: 'ঢাকা' },
+        items: [{ productId: 'prod-1', quantity: 1 }],
+        paymentMethod: 'Crypto / Bitcoin'
+      })
+    });
+    assert.strictEqual(badMethod.status, 400);
+    assert.strictEqual(badMethod.data.success, false);
+    assert.ok(badMethod.data.message.includes('পেমেন্ট মেথড'));
+  });
+
+  test('POST /api/products rejects unsafe image URLs and non-raster data URIs', async () => {
+    const unsafeInputs = [
+      'data:text/html,<script>alert(1)</script>',
+      'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      'javascript:alert(1)',
+      '//evil.example.com/jacket.jpg',
+      '../../etc/passwd'
+    ];
+    for (const img of unsafeInputs) {
+      const res = await request('/api/products', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'নিরাপদ জ্যাকেট',
+          price: 1500,
+          image: img
+        })
+      });
+      assert.strictEqual(res.status, 400, `Expected 400 for unsafe image: ${img}`);
+    }
+  });
+
+  test('CORS allows trusted origins and rejects untrusted origins with 403', async () => {
+    const allowedOrigin = 'https://winter-collection.jubair-assdi.workers.dev';
+    const okRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: allowedOrigin }
+    });
+    assert.strictEqual(okRes.status, 200);
+    assert.strictEqual(okRes.headers.get('access-control-allow-origin'), allowedOrigin);
+
+    const localRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'http://localhost:5000' }
+    });
+    assert.strictEqual(localRes.status, 200);
+    assert.strictEqual(localRes.headers.get('access-control-allow-origin'), 'http://localhost:5000');
+
+    const badRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://evil.example.com' }
+    });
+    assert.strictEqual(badRes.status, 403);
+    assert.strictEqual(badRes.headers.get('access-control-allow-origin'), null);
+  });
+
+  test('POST /api/orders enforces rate limit (429) after 30 requests per minute', async () => {
+    let hit429 = false;
+    let retryAfter = null;
+    for (let i = 0; i < 35; i++) {
+      const res = await request('/api/orders', {
+        method: 'POST',
+        body: JSON.stringify({ customer: { name: 'Rate Test' }, items: [] })
+      });
+      if (res.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    const rawRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ customer: { name: 'Rate Test' }, items: [] })
+    });
+    retryAfter = rawRes.headers.get('retry-after');
+    assert.strictEqual(hit429, true, 'Expected 429 Too Many Requests after exceeding rate limit');
+    assert.strictEqual(rawRes.status, 429);
+    assert.ok(retryAfter && Number(retryAfter) >= 1, 'Expected Retry-After header on 429');
+  });
 });
 
 describe('Stats API', () => {
@@ -907,5 +987,22 @@ describe('Stats API', () => {
     assert.ok(res.data.data.totalRevenue >= 0);
     assert.ok(res.data.data.totalOrders >= 0);
     assert.ok(res.data.data.totalProducts >= 10);
+  });
+
+  test('Express 500 error responses do not leak internal error.message', async () => {
+    const dataManager = require('../backend/dataManager');
+    const origGetStats = dataManager.getStats;
+    dataManager.getStats = () => {
+      throw new Error('SENSITIVE_EXPRESS_INTERNAL_DB_PATH');
+    };
+    try {
+      const res = await request('/api/stats');
+      assert.strictEqual(res.status, 500);
+      assert.strictEqual(res.data.success, false);
+      assert.strictEqual(res.data.error, undefined);
+      assert.ok(!JSON.stringify(res.data).includes('SENSITIVE_EXPRESS_INTERNAL_DB_PATH'));
+    } finally {
+      dataManager.getStats = origGetStats;
+    }
   });
 });

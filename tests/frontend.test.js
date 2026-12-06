@@ -199,6 +199,12 @@ describe('Frontend Delivery and Static Assets', () => {
     assert.strictEqual(sandbox.window.resolveImagePath('/images/himalayan-jacket.jpg'), 'images/himalayan-jacket.jpg');
     assert.strictEqual(sandbox.window.resolveImagePath('https://images.unsplash.com/photo-1'), 'https://images.unsplash.com/photo-1');
     assert.strictEqual(sandbox.window.resolveImagePath('data:image/jpeg;base64,1234'), 'data:image/jpeg;base64,1234');
+    assert.strictEqual(sandbox.window.resolveImagePath('data:image/svg+xml;base64,PHN2Zz4='), 'assets/images/placeholder.svg');
+    assert.strictEqual(sandbox.window.resolveImagePath('data:text/html,<script>1</script>'), 'assets/images/placeholder.svg');
+    assert.strictEqual(sandbox.window.resolveImagePath('javascript:alert(1)'), 'assets/images/placeholder.svg');
+    assert.strictEqual(sandbox.window.isSafeImageSource('  javascript:alert(1)'), false);
+    assert.strictEqual(sandbox.window.isSafeImageSource('  assets/images/evil.svg  '), false);
+    assert.strictEqual(sandbox.window.resolveImagePath('assets/images/placeholder.svg'), 'assets/images/placeholder.svg');
     assert.strictEqual(sandbox.window.resolveImagePath(''), 'assets/images/placeholder.svg');
     assert.strictEqual(sandbox.window.resolveImagePath(null), 'assets/images/placeholder.svg');
 
@@ -436,11 +442,19 @@ describe('Frontend Delivery and Static Assets', () => {
     await sandbox.window.Admin.handleImageFileSelect({ name: 'woman-jacket.jpg', type: 'image/jpeg', size: 1000 });
     assert.strictEqual(elements.prodImage.value, '');
 
-    // 4. Valid image file sets #prodImage to data URL and updates preview
+    // 4a. Disallowed SVG upload must be rejected
     await sandbox.window.Admin.handleImageFileSelect({ name: 'winter-cap.svg', type: 'image/svg+xml', size: 2048 });
+    assert.strictEqual(elements.prodImage.value, '');
+
+    // 4b. Valid image file sets #prodImage to data URL and updates preview
+    await sandbox.window.Admin.handleImageFileSelect({ name: 'winter-cap.jpg', type: 'image/jpeg', size: 2048 });
     assert.strictEqual(elements.prodImage.value, sampleDataUrl);
     assert.strictEqual(elements.prodImagePreview.src, sampleDataUrl);
     assert.strictEqual(elements.prodImagePreviewWrap.style.display, 'flex');
+    assert.strictEqual(typeof elements.prodImagePreview.onerror, 'function');
+    elements.prodImagePreview.onerror();
+    assert.strictEqual(elements.prodImagePreview.src, 'assets/images/placeholder.svg');
+    assert.strictEqual(elements.prodImagePreview.onerror, null);
 
     // 5. Submitting now sends the exact uploaded data URL to Api.createProduct
     await sandbox.window.Admin.handleProductFormSubmit({ preventDefault: () => {} });

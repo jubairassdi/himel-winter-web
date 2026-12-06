@@ -2,6 +2,39 @@ const express = require('express');
 const router = express.Router();
 const dataManager = require('../dataManager');
 
+const ORDER_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const ORDER_RATE_LIMIT_MAX = Number(process.env.ORDER_RATE_LIMIT_MAX) || 30;
+const orderRateLimitStore = new Map();
+
+function orderRateLimiter(req, res, next) {
+  const ip = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+  const now = Date.now();
+  const windowStart = now - ORDER_RATE_LIMIT_WINDOW_MS;
+  let timestamps = orderRateLimitStore.get(ip) || [];
+  timestamps = timestamps.filter(ts => ts > windowStart);
+
+  if (timestamps.length >= ORDER_RATE_LIMIT_MAX) {
+    orderRateLimitStore.set(ip, timestamps);
+    const retryAfterSec = Math.max(1, Math.ceil((timestamps[0] + ORDER_RATE_LIMIT_WINDOW_MS - now) / 1000));
+    res.set('Retry-After', String(retryAfterSec));
+    return res.status(429).json({
+      success: false,
+      message: 'অনেক বেশি অর্ডার অনুরোধ পাঠানো হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।'
+    });
+  }
+
+  timestamps.push(now);
+  orderRateLimitStore.set(ip, timestamps);
+  if (orderRateLimitStore.size > 1000) {
+    for (const [key, list] of orderRateLimitStore.entries()) {
+      const active = list.filter(ts => ts > windowStart);
+      if (active.length === 0) orderRateLimitStore.delete(key);
+      else orderRateLimitStore.set(key, active);
+    }
+  }
+  next();
+}
+
 // GET /api/orders - list all orders
 router.get('/', (req, res) => {
   try {
@@ -12,10 +45,10 @@ router.get('/', (req, res) => {
       data: orders
     });
   } catch (error) {
+    console.error('GET /api/orders error:', error);
     res.status(500).json({
       success: false,
-      message: 'অর্ডার তালিকা লোড করা যায়নি।',
-      error: error.message
+      message: 'অর্ডার তালিকা লোড করা যায়নি।'
     });
   }
 });
@@ -35,16 +68,16 @@ router.get('/:id', (req, res) => {
       data: order
     });
   } catch (error) {
+    console.error('GET /api/orders/:id error:', error);
     res.status(500).json({
       success: false,
-      message: 'অর্ডারের বিবরণ লোড করা যায়নি।',
-      error: error.message
+      message: 'অর্ডারের বিবরণ লোড করা যায়নি।'
     });
   }
 });
 
 // POST /api/orders - place a new order
-router.post('/', (req, res) => {
+router.post('/', orderRateLimiter, (req, res) => {
   try {
     const newOrder = dataManager.createOrder(req.body);
     res.status(201).json({

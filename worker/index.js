@@ -20,6 +20,66 @@ const DISALLOWED_STOCK_IDS = [
   'photo-1529946825183-536c6317f60e'
 ];
 
+const SAFE_DATA_IMAGE_REGEX = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
+const ALLOWED_PAYMENT_METHODS = ['Cash on Delivery', 'bKash / Nagad'];
+
+const ORDER_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const ORDER_RATE_LIMIT_MAX = 30;
+const orderRateLimitStore = new Map();
+
+function checkOrderRateLimit(ipKey) {
+  const now = Date.now();
+  const windowStart = now - ORDER_RATE_LIMIT_WINDOW_MS;
+  let timestamps = orderRateLimitStore.get(ipKey) || [];
+  timestamps = timestamps.filter(ts => ts > windowStart);
+  if (timestamps.length >= ORDER_RATE_LIMIT_MAX) {
+    orderRateLimitStore.set(ipKey, timestamps);
+    const oldest = timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + ORDER_RATE_LIMIT_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+  timestamps.push(now);
+  orderRateLimitStore.set(ipKey, timestamps);
+  if (orderRateLimitStore.size > 1000) {
+    for (const [key, list] of orderRateLimitStore.entries()) {
+      const active = list.filter(ts => ts > windowStart);
+      if (active.length === 0) orderRateLimitStore.delete(key);
+      else orderRateLimitStore.set(key, active);
+    }
+  }
+  return { allowed: true };
+}
+
+function isSafeImageSource(rawStr) {
+  const str = String(rawStr || '').trim();
+  if (!str) return true;
+  if (/[\x00-\x1f\x7f<>"'`]/.test(str)) {
+    return false;
+  }
+  if (/^data:/i.test(str)) {
+    return SAFE_DATA_IMAGE_REGEX.test(str);
+  }
+  if (/^https?:\/\//i.test(str)) {
+    try {
+      const parsed = new URL(str);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch (_) {
+      return false;
+    }
+  }
+  if (str.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(str)) {
+    return false;
+  }
+  if (str.includes('..') || str.includes('\\')) {
+    return false;
+  }
+  const cleanRel = str.replace(/^\/+/, '').split(/[?#]/)[0].toLowerCase();
+  if (cleanRel.endsWith('.svg') && cleanRel !== 'assets/images/placeholder.svg') {
+    return false;
+  }
+  return true;
+}
+
 function validateProductImageSafety(imageStr, context = {}) {
   const fullContext = ((context.name || '') + ' ' + (context.nameEn || '') + ' ' + (context.description || '') + ' ' + (context.category || '') + ' ' + (context.badge || '') + ' ' + (Array.isArray(context.tags) ? context.tags.join(' ') : (context.tags || ''))).toLowerCase();
   const normalizedContext = fullContext.replace(/[_\-+%./\\?&=]/g, ' ');
@@ -40,6 +100,13 @@ function validateProductImageSafety(imageStr, context = {}) {
 
   if (imageStr) {
     const rawStr = String(imageStr).trim();
+    if (!isSafeImageSource(rawStr)) {
+      return {
+        valid: false,
+        error: 'অবৈধ বা অনিরাপদ ইমেজ URL অথবা ফরম্যাট। শুধুমাত্র http(s), নিরাপদ data:image (JPG, PNG, WEBP, GIF, AVIF) অথবা লোকাল অ্যাসেট পাথ অনুমোদিত।'
+      };
+    }
+
     for (const id of DISALLOWED_STOCK_IDS) {
       if (rawStr.toLowerCase().includes(id.toLowerCase())) {
         return {
@@ -49,7 +116,7 @@ function validateProductImageSafety(imageStr, context = {}) {
       }
     }
 
-    if (!rawStr.startsWith('data:image/')) {
+    if (!/^data:image\//i.test(rawStr)) {
       const normalizedStr = rawStr.toLowerCase().replace(/[_\-+%./\\?&=]/g, ' ');
       if (DISALLOWED_IMAGE_KEYWORDS_EN.test(normalizedStr) || DISALLOWED_IMAGE_KEYWORDS_BN.test(rawStr)) {
         return {
@@ -72,10 +139,10 @@ function normalizeProductImage(img) {
   if (!safety.valid) {
     return 'assets/images/placeholder.svg';
   }
-  if (/^(https?:|\/\/|data:)/i.test(str)) {
+  if (/^(https?:\/\/|data:image\/)/i.test(str)) {
     return str;
   }
-  if (str.startsWith('/') && !str.startsWith('//')) {
+  if (str.startsWith('/')) {
     str = str.replace(/^\/+/, '');
   }
   return str;
@@ -164,18 +231,32 @@ function mapOrderRow(orderRow, itemRows) {
   return order;
 }
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
-};
+function isAllowedOrigin(origin, requestOrigin) {
+  if (!origin) return true;
+  if (requestOrigin && origin === requestOrigin) return true;
+  if (origin === 'https://winter-collection.jubair-assdi.workers.dev') return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  return false;
+}
 
-function jsonResponse(data, status = 200) {
+function getCorsHeaders(origin, requestOrigin) {
+  const headers = {
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin'
+  };
+  if (origin && isAllowedOrigin(origin, requestOrigin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+function buildJsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      ...CORS_HEADERS
+      ...extraHeaders
     }
   });
 }
@@ -194,12 +275,22 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
-
-    if (request.method === 'OPTIONS' && path.startsWith('/api')) {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
+    const origin = request.headers.get('Origin');
+    const corsHeaders = getCorsHeaders(origin, url.origin);
+    const jsonResponse = (data, status = 200, extra = {}) => buildJsonResponse(data, status, { ...corsHeaders, ...extra });
 
     if (path.startsWith('/api')) {
+      if (origin && !isAllowedOrigin(origin, url.origin)) {
+        return buildJsonResponse({
+          success: false,
+          message: 'অননুমোদিত অরিজিন (CORS origin not allowed)।'
+        }, 403, { Vary: 'Origin' });
+      }
+
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: corsHeaders });
+      }
+
       if (!env.DB) {
         return jsonResponse({ success: false, message: 'D1 database binding (DB) is not configured.' }, 500);
       }
@@ -477,8 +568,29 @@ export default {
 
         // POST /api/orders
         if (path === '/api/orders' && request.method === 'POST') {
+          const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'local';
+          const rateCheck = checkOrderRateLimit(clientIp.split(',')[0].trim());
+          if (!rateCheck.allowed) {
+            return jsonResponse({
+              success: false,
+              message: 'অনেক বেশি অর্ডার অনুরোধ পাঠানো হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।'
+            }, 429, { 'Retry-After': String(rateCheck.retryAfterSec) });
+          }
+
           const body = await parseJsonBody(request);
           const { customer, items, couponCode = '' } = body;
+
+          let paymentMethod = 'Cash on Delivery';
+          if (body.paymentMethod !== undefined && body.paymentMethod !== null && String(body.paymentMethod).trim() !== '') {
+            const candidateMethod = String(body.paymentMethod).trim();
+            if (!ALLOWED_PAYMENT_METHODS.includes(candidateMethod)) {
+              return jsonResponse({
+                success: false,
+                message: `অবৈধ পেমেন্ট মেথড। অনুমোদিত পেমেন্ট মেথড: ${ALLOWED_PAYMENT_METHODS.join(', ')}`
+              }, 400);
+            }
+            paymentMethod = candidateMethod;
+          }
 
           if (!customer || !customer.name || !String(customer.name).trim()) {
             return jsonResponse({ success: false, message: 'কাস্টমারের পূর্ণ নাম দেওয়া আবশ্যক।' }, 400);
@@ -496,6 +608,9 @@ export default {
           }
           if (!Array.isArray(items) || items.length === 0) {
             return jsonResponse({ success: false, message: 'অর্ডারে অন্তত একটি পণ্য থাকতে হবে।' }, 400);
+          }
+          if (items.length > 50) {
+            return jsonResponse({ success: false, message: 'একটি অর্ডারে সর্বোচ্চ ৫০টি আইটেম যোগ করা যাবে।' }, 400);
           }
 
           const processedItems = [];
@@ -584,7 +699,7 @@ export default {
             couponCode: appliedCoupon,
             deliveryFee: fee,
             total,
-            paymentMethod: body.paymentMethod || 'Cash on Delivery',
+            paymentMethod,
             status: 'Pending',
             createdAt: new Date().toISOString()
           };
@@ -793,9 +908,16 @@ export default {
         }, 404);
       } catch (err) {
         const status = err.status || 500;
+        if (status >= 500) {
+          console.error('Worker internal error:', err);
+          return jsonResponse({
+            success: false,
+            message: 'সার্ভারে অভ্যন্তরীণ ত্রুটি ঘটেছে।'
+          }, status);
+        }
         return jsonResponse({
           success: false,
-          message: err.message || 'সার্ভারে অভ্যন্তরীণ ত্রুটি ঘটেছে।'
+          message: err.message || 'অনুরোধ সম্পন্ন করা যায়নি।'
         }, status);
       }
     }

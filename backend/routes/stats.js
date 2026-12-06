@@ -11,10 +11,10 @@ router.get('/', (req, res) => {
       data: stats
     });
   } catch (error) {
+    console.error('GET /api/stats error:', error);
     res.status(500).json({
       success: false,
-      message: 'পরিসংখ্যান লোড করতে ব্যর্থ হয়েছে।',
-      error: error.message
+      message: 'পরিসংখ্যান লোড করতে ব্যর্থ হয়েছে।'
     });
   }
 });
